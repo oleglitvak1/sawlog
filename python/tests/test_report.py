@@ -249,6 +249,30 @@ EXPECTED_E = (
 )
 
 
+# Whitespace is content: a message keeps leading and trailing spaces (the two
+# templates " x" and "x " are different), the CR strip removes exactly one CR,
+# and an unparsed sample keeps its trailing space and tab (the tab is escaped).
+FIXTURE_F = (
+    b"2026-01-01T00:00:00.000Z INFO  x\n"
+    b"2026-01-01T00:00:01.000Z INFO x \r\n"
+    b"junk \t\n"
+)
+EXPECTED_F = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":0,"FATAL":0,"INFO":2,"TRACE":0,"WARN":0},'
+    b'"new":[],"rare":[1,2],'
+    b'"templates":['
+    b'{"count":1,"first_line":1,"first_ts":"2026-01-01T00:00:00.000Z","last_line":1,'
+    b'"last_ts":"2026-01-01T00:00:00.000Z","levels":{"INFO":1},"template":" x"},'
+    b'{"count":1,"first_line":2,"first_ts":"2026-01-01T00:00:01.000Z","last_line":2,'
+    b'"last_ts":"2026-01-01T00:00:01.000Z","levels":{"INFO":1},"template":"x "}],'
+    b'"templates_total":2,'
+    b'"time":{"first":"2026-01-01T00:00:00.000Z","last":"2026-01-01T00:00:01.000Z"},'
+    b'"totals":{"blank":0,"bytes":74,"lines":3,"parsed":2,"unparsed":1},'
+    b'"unparsed_samples":[{"line":3,"text":"junk \\t"}]}\n'
+)
+
+
 def _log(templates, blanks=0):
     """One INFO line per entry, then blank lines.  Timestamps are not the point here."""
     return b"".join(
@@ -301,6 +325,17 @@ class WholeFile(unittest.TestCase):
 
     def test_d_high_cardinality(self):
         self.check(FIXTURE_D, EXPECTED_D)
+
+    def test_f_whitespace_is_content(self):
+        self.check(FIXTURE_F, EXPECTED_F)
+
+    def test_template_cut_inside_placeholder_through_report(self):
+        # 252 'g' + space + '/x': the first 256 bytes end with '<PA'.
+        data = b"2026-01-01T00:00:00.000Z INFO " + b"g" * 252 + b" /x\n"
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                out = analyzer.report_bytes(data, name)
+                self.assertIn(b'"template":"' + b"g" * 252 + b' <PA"}', out)
 
     def test_e_sort_by_count_and_multi_level(self):
         self.check(FIXTURE_E, EXPECTED_E)

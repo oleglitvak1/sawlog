@@ -40,12 +40,15 @@ Lesson: the first review found problems in the rules themselves, and the second 
 
 ## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
 
-Three mistakes were made by the AI drafting model while building the analyzer. All were in tests, none in the spec. Each was caught by running the tests, not by reading them.
+Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (an Opus sub-agent, two rounds).
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
 | A test asserted that normalizing the output of the normalizer again changes nothing. The spec never says that. `/10.0.0.1:80/x` becomes `<PATH>:<NUM>/x`, and on a second run `/x` is a fresh path because `>` is a non-word byte | The test failed against the (correct) scanner | Replaced by the claim the spec does make: a placeholder is never re-matched on its own |
 | A whole-file fixture expected `bytes` of 63 for two 31-byte lines joined by CRLF. 31 + 2 + 31 is 64 | The test failed. The analyzer's number was checked by hand and was right | Fixed the expected value |
 | The first scan versus `re` fuzz drew random strings from the adversarial alphabet and mixed fragments. A deliberately broken `re` pattern (IP port allowed 6 digits instead of 5) survived 300,000 cases, because that shape is rare in random text | A mutation check: break one `re` rule on purpose and see whether the fuzz notices. The table test caught it, the fuzz did not | Added a structured generator that perturbs the length of each part (octets, ports, UUID groups, hex runs). It catches all six mutations tried |
+| The CLI test took its expected report from `analyzer.report_bytes`, the code under test, which breaks the rule in design doc section 8 | PR review, round 1 | Literal hand-written expected report |
+| Every whole-file fixture had counts that sorted the same way as first lines, one level per template, and no template near the 90% mark, so the count-descending sort, per-template level counting and the `new` boundary and denominator were untested | PR review, round 1, by mutation: the reviewer changed each rule and the suite still passed | Added a sort and multi-level fixture and boundary tests for `new` (exactly 90%, blank and unparsed lines in the denominator). All four mutants are now killed |
+| No test showed that a template or a sample keeps leading and trailing whitespace, so a `strip()` in the wrong place survived | PR review, round 2, by mutation | Added a whitespace fixture with its report written by hand |
 
-Lesson: a fuzz that has never failed has not been shown to work. Break the thing on purpose and see.
+Lesson: a fuzz or a fixture that has never failed has not been shown to work. Break the thing on purpose and see. Independent review found three gaps that the author's own tests missed, each by mutation.

@@ -7,9 +7,8 @@ import unittest
 
 from sawlog_ref import analyzer
 
-NORMALIZERS = {"scan": analyzer.normalize_scan}
-if hasattr(analyzer, "normalize_re"):
-    NORMALIZERS["re"] = analyzer.normalize_re
+NORMALIZERS = analyzer.NORMALIZERS
+assert set(NORMALIZERS) == {"scan", "re"}
 
 # (input, expected) as str for readability; non-ASCII handled in BYTE_TABLE.
 TABLE = [
