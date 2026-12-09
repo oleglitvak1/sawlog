@@ -1,0 +1,10 @@
+[package]
+name = "sawlog"
+version = "0.0.1"
+edition = "2021"
+description = "Fast log analyzer (name reserved, work in progress)"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/oleglitvak1/sawlog"
+readme = "README.md"
+keywords = ["logs", "log-analysis", "cli"]
+categories = ["command-line-utilities"]
