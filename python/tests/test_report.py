@@ -345,6 +345,14 @@ class NewAndRare(unittest.TestCase):
         data = _log([b"a"] * 9 + [b"b"]) + b"junk\njunk\n"
         self.assertEqual(self.new(data), [])
 
+    def test_new_is_ascending_by_line_not_by_count(self):
+        # 21 lines; x at 19 (count 1) and y at 20 (count 2) are both new
+        # (190 > 189, 200 > 189).  In count order y would come before x.
+        data = _log([b"a"] * 18 + [b"x", b"y", b"y"])
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                self.assertEqual(analyzer.analyze(data, name)["new"], [19, 20])
+
     def test_rare_is_count_one_only(self):
         r = analyzer.analyze(_log([b"a", b"a", b"b"]))
         self.assertEqual(r["rare"], [3])
@@ -407,6 +415,27 @@ class WholeFile(unittest.TestCase):
             with self.subTest(normalizer=name):
                 r = analyzer.analyze(data, name)
                 self.assertEqual(r["templates"][0]["template"], b"g" * 256)
+
+    def test_templates_are_grouped_by_the_cut_template(self):
+        # Two messages that differ only after byte 256 are one template.
+        data = (b"2026-01-01T00:00:00.000Z INFO " + b"g" * 256 + b"a\n"
+                b"2026-01-01T00:00:01.000Z INFO " + b"g" * 256 + b"b\n")
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                r = analyzer.analyze(data, name)
+                self.assertEqual(r["templates_total"], 1)
+                self.assertEqual(r["templates"][0]["count"], 2)
+                self.assertEqual(r["templates"][0]["template"], b"g" * 256)
+                self.assertEqual(r["rare"], [])
+
+    def test_normalize_in_full_before_cut_through_report(self):
+        # A 300-byte path shrinks to <PATH>; cutting the message first would
+        # drop the trailing number.
+        data = b"2026-01-01T00:00:00.000Z INFO /" + b"a" * 300 + b" 7\n"
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                r = analyzer.analyze(data, name)
+                self.assertEqual(r["templates"][0]["template"], b"<PATH> <NUM>")
 
     def test_template_cut_inside_emoji_through_report(self):
         data = b"2026-01-01T00:00:00.000Z INFO " + b"g" * 254 + "\U0001F600".encode() + b"\n"

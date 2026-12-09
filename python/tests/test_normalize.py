@@ -184,9 +184,16 @@ class TemplateCut(unittest.TestCase):
         self.assertEqual(t, (b"<NUM> " * 100)[:256])
 
     def test_template_helper_uses_cut(self):
-        self.assertEqual(
-            analyzer.make_template(b"g" * 300 + b" 1", "scan"), b"g" * 256
-        )
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                self.assertEqual(
+                    analyzer.make_template(b"g" * 300 + b" 1", name), b"g" * 256
+                )
+                # Shrinks below the cut only if normalized in full first.
+                self.assertEqual(
+                    analyzer.make_template(b"/" + b"a" * 300 + b" 7", name),
+                    b"<PATH> <NUM>",
+                )
 
 
 if __name__ == "__main__":
