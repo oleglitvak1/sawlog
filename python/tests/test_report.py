@@ -61,42 +61,47 @@ class EscapeTable(unittest.TestCase):
         self.assertNotEqual(enc(b"\x80"), enc(b"\\udc80"))
 
 
+_UTF8_RANGES = [
+    (0xC2, 0xDF, [(0x80, 0xBF)]),
+    (0xE0, 0xE0, [(0xA0, 0xBF), (0x80, 0xBF)]),
+    (0xE1, 0xEC, [(0x80, 0xBF)] * 2),
+    (0xED, 0xED, [(0x80, 0x9F), (0x80, 0xBF)]),
+    (0xEE, 0xEF, [(0x80, 0xBF)] * 2),
+    (0xF0, 0xF0, [(0x90, 0xBF), (0x80, 0xBF), (0x80, 0xBF)]),
+    (0xF1, 0xF3, [(0x80, 0xBF)] * 3),
+    (0xF4, 0xF4, [(0x80, 0x8F), (0x80, 0xBF), (0x80, 0xBF)]),
+]
+
+
+def _ref_sequence(b, i):
+    """Code point and length of a well-formed sequence at b[i], else None."""
+    c = b[i]
+    for lo, hi, conts in _UTF8_RANGES:
+        if lo <= c <= hi:
+            n = len(conts)
+            if i + n < len(b) and all(a <= b[i + 1 + k] <= z for k, (a, z) in enumerate(conts)):
+                cp = c & (0x1F if n == 1 else 0x0F if n == 2 else 0x07)
+                for k in range(n):
+                    cp = (cp << 6) | (b[i + 1 + k] & 0x3F)
+                return cp, n + 1
+    return None
+
+
 def ref_decode(b):
     """Independent strict UTF-8 reader (Unicode table 3-7), one bad byte at a time."""
-    ranges = [
-        (0xC2, 0xDF, [(0x80, 0xBF)]),
-        (0xE0, 0xE0, [(0xA0, 0xBF), (0x80, 0xBF)]),
-        (0xE1, 0xEC, [(0x80, 0xBF)] * 2),
-        (0xED, 0xED, [(0x80, 0x9F), (0x80, 0xBF)]),
-        (0xEE, 0xEF, [(0x80, 0xBF)] * 2),
-        (0xF0, 0xF0, [(0x90, 0xBF), (0x80, 0xBF), (0x80, 0xBF)]),
-        (0xF1, 0xF3, [(0x80, 0xBF)] * 3),
-        (0xF4, 0xF4, [(0x80, 0x8F), (0x80, 0xBF), (0x80, 0xBF)]),
-    ]
     out, i = [], 0
     while i < len(b):
-        c = b[i]
-        if c < 0x80:
-            out.append(c)
+        if b[i] < 0x80:
+            out.append(b[i])
             i += 1
             continue
-        for lo, hi, conts in ranges:
-            if lo <= c <= hi:
-                n = len(conts)
-                if i + n < len(b) + 0 and all(
-                    a <= b[i + 1 + k] <= z for k, (a, z) in enumerate(conts)
-                ):
-                    cp = c & (0x1F if n == 1 else 0x0F if n == 2 else 0x07)
-                    for k in range(n):
-                        cp = (cp << 6) | (b[i + 1 + k] & 0x3F)
-                    out.append(cp)
-                    i += n + 1
-                    break
+        seq = _ref_sequence(b, i)
+        if seq is None:
+            out.append(0xDC00 + b[i])
+            i += 1
         else:
-            out.append(0xDC00 + c)
-            i += 1
-            continue
-        # break from the for loop above lands here only on success
+            out.append(seq[0])
+            i += seq[1]
     return out
 
 
@@ -218,6 +223,67 @@ EXPECTED_D = (
 )
 
 
+# Sort order and per-template levels.  Template "b" has the higher count but the
+# later first line, so count-descending must win over first-line order, and
+# template "a" occurs at two levels (keys come out sorted: INFO before WARN).
+FIXTURE_E = (
+    b"2026-01-01T00:00:00.000Z INFO a\n"
+    b"2026-01-01T00:00:01.000Z WARN a\n"
+    b"2026-01-01T00:00:02.000Z ERROR b\n"
+    b"2026-01-01T00:00:03.000Z ERROR b\n"
+    b"2026-01-01T00:00:04.000Z ERROR b\n"
+)
+EXPECTED_E = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":3,"FATAL":0,"INFO":1,"TRACE":0,"WARN":1},'
+    b'"new":[],"rare":[],'
+    b'"templates":['
+    b'{"count":3,"first_line":3,"first_ts":"2026-01-01T00:00:02.000Z","last_line":5,'
+    b'"last_ts":"2026-01-01T00:00:04.000Z","levels":{"ERROR":3},"template":"b"},'
+    b'{"count":2,"first_line":1,"first_ts":"2026-01-01T00:00:00.000Z","last_line":2,'
+    b'"last_ts":"2026-01-01T00:00:01.000Z","levels":{"INFO":1,"WARN":1},"template":"a"}],'
+    b'"templates_total":2,'
+    b'"time":{"first":"2026-01-01T00:00:00.000Z","last":"2026-01-01T00:00:04.000Z"},'
+    b'"totals":{"blank":0,"bytes":163,"lines":5,"parsed":5,"unparsed":0},'
+    b'"unparsed_samples":[]}\n'
+)
+
+
+def _log(templates, blanks=0):
+    """One INFO line per entry, then blank lines.  Timestamps are not the point here."""
+    return b"".join(
+        b"2026-01-01T00:00:%02d.000Z INFO %s\n" % (i, t) for i, t in enumerate(templates)
+    ) + b"\n" * blanks
+
+
+class NewAndRare(unittest.TestCase):
+    """`new` is first_line * 10 > lines * 9, integers, lines counting blanks."""
+
+    def new(self, data):
+        return analyzer.analyze(data)["new"]
+
+    def test_exactly_ninety_percent_is_not_new(self):
+        # 10 lines, "b" first at line 9: 90 > 90 is false.
+        self.assertEqual(self.new(_log([b"a"] * 8 + [b"b", b"a"])), [])
+
+    def test_just_past_ninety_percent_is_new(self):
+        # "b" first at line 10: 100 > 90.
+        self.assertEqual(self.new(_log([b"a"] * 9 + [b"b"])), [10])
+
+    def test_blank_lines_count_in_the_denominator(self):
+        # lines = 12, so line 10 gives 100 > 108, false.  Using non-blank
+        # lines (10) as the denominator would wrongly say new.
+        self.assertEqual(self.new(_log([b"a"] * 9 + [b"b"], blanks=2)), [])
+
+    def test_unparsed_lines_count_in_the_denominator(self):
+        data = _log([b"a"] * 9 + [b"b"]) + b"junk\njunk\n"
+        self.assertEqual(self.new(data), [])
+
+    def test_rare_is_count_one_only(self):
+        r = analyzer.analyze(_log([b"a", b"a", b"b"]))
+        self.assertEqual(r["rare"], [3])
+
+
 class WholeFile(unittest.TestCase):
     def check(self, data, want):
         for name in analyzer.NORMALIZERS:
@@ -236,6 +302,9 @@ class WholeFile(unittest.TestCase):
     def test_d_high_cardinality(self):
         self.check(FIXTURE_D, EXPECTED_D)
 
+    def test_e_sort_by_count_and_multi_level(self):
+        self.check(FIXTURE_E, EXPECTED_E)
+
     def test_out_of_order_timestamps_reported_in_file_order(self):
         data = (b"2026-01-01T00:00:09.000Z INFO a\n"
                 b"2026-01-01T00:00:01.000Z INFO a\n")
@@ -251,8 +320,25 @@ class WholeFile(unittest.TestCase):
 
     def test_template_cut_is_applied_in_report(self):
         data = b"2026-01-01T00:00:00.000Z INFO " + b"g" * 300 + b"\n"
-        r = analyzer.analyze(data)
-        self.assertEqual(r["templates"][0]["template"], b"g" * 256)
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                r = analyzer.analyze(data, name)
+                self.assertEqual(r["templates"][0]["template"], b"g" * 256)
+
+    def test_template_cut_inside_emoji_through_report(self):
+        data = b"2026-01-01T00:00:00.000Z INFO " + b"g" * 254 + "\U0001F600".encode() + b"\n"
+        want_text = b'"' + b"g" * 254 + b'\\udcf0\\udc9f"'
+        for name in analyzer.NORMALIZERS:
+            with self.subTest(normalizer=name):
+                out = analyzer.report_bytes(data, name)
+                self.assertIn(b'"template":' + want_text + b"}", out)
+
+    def test_sample_cut_inside_emoji(self):
+        # 'x' + 40 emoji = 161 bytes.  The first 120 are 'x', 29 whole emoji
+        # (116 bytes) and the first 3 bytes of the 30th: f0 9f 98.
+        data = b"x" + "\U0001F600".encode() * 40 + b"\n"
+        want = b'"text":"x' + b"\\ud83d\\ude00" * 29 + b'\\udcf0\\udc9f\\udc98"'
+        self.assertIn(want, analyzer.report_bytes(data))
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ Preconditions: tests pass, work is committed and pushed on the session branch, a
 4. Go back to step 1 with a fresh reviewer, and mention in the prompt which findings were fixed or declined so it checks them instead of rediscovering them.
 
 ## Stop conditions
-- **Done:** the reviewer's last line is `VERDICT: CLEAN` with no open findings.
+- **Done:** the reviewer's last line is `VERDICT: CLEAN`. Nits may remain; fix the cheap ones, list the rest in the final report.
 - **Ask the owner:** a spec question, the same finding after two fix attempts, or five rounds without a clean verdict.
 
 ## Reviewer prompt template
@@ -30,6 +30,6 @@ Preconditions: tests pass, work is committed and pushed on the session branch, a
 >
 > Check: (1) behaviour against the spec, line by line, by running small experiments rather than only reading; (2) whether each test is independent of the code it tests (expected values must not be produced by the code under test); (3) gaps in tests, for example a rule or edge case with no test, or a fuzz that would not notice a deliberate bug; (4) the repo rules in `CLAUDE.md`, including no real log data, no benchmark timings from a sandbox, and nothing under `placeholder/` touched; (5) clarity of code and docs.
 >
-> Run the test suite yourself and report the result. Report findings grouped as Blocker, Should fix, Nit, each with file and line, what is wrong, and a concrete way to reproduce it. Do not pad: if something is fine, do not mention it. <Earlier rounds: list of fixed and declined findings, to be re-checked.>
+> Put any scratch scripts under /tmp, never in the repo. Run the test suite yourself (`cd python && python3 -m unittest discover -s tests -t .`) and report the result. Report findings grouped as Blocker, Should fix, Nit, each with file and line, what is wrong, and a concrete way to reproduce it. Do not pad: if something is fine, do not mention it. <Earlier rounds: list of fixed and declined findings, to be re-checked.>
 >
-> Finish with exactly one line: `VERDICT: CLEAN` if there is nothing left that should be fixed, otherwise `VERDICT: CHANGES NEEDED`.
+> Only Blocker and Should fix findings prevent a clean verdict; nits never do. End your report with exactly one last line: `VERDICT: CLEAN` if no Blocker or Should fix remains, otherwise `VERDICT: CHANGES NEEDED`.

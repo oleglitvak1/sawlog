@@ -6,12 +6,26 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from sawlog_ref import analyzer
-
 PYDIR = Path(__file__).resolve().parent.parent
 LOG = (b"2026-01-01T00:00:00.000Z INFO job 1 done\n"
        b"junk\n"
        b"2026-01-01T00:00:01.000Z ERROR job 2 failed\n")
+
+
+# Hand-written expected report for LOG (not produced by the analyzer).
+WANT_LOG = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":1,"FATAL":0,"INFO":1,"TRACE":0,"WARN":0},'
+    b'"new":[3],"rare":[1,3],"templates":['
+    b'{"count":1,"first_line":1,"first_ts":"2026-01-01T00:00:00.000Z","last_line":1,'
+    b'"last_ts":"2026-01-01T00:00:00.000Z","levels":{"INFO":1},"template":"job <NUM> done"},'
+    b'{"count":1,"first_line":3,"first_ts":"2026-01-01T00:00:01.000Z","last_line":3,'
+    b'"last_ts":"2026-01-01T00:00:01.000Z","levels":{"ERROR":1},"template":"job <NUM> failed"}],'
+    b'"templates_total":2,'
+    b'"time":{"first":"2026-01-01T00:00:00.000Z","last":"2026-01-01T00:00:01.000Z"},'
+    b'"totals":{"blank":0,"bytes":90,"lines":3,"parsed":2,"unparsed":1},'
+    b'"unparsed_samples":[{"line":2,"text":"junk"}]}\n'
+)
 
 
 def run(*args, stdin=None):
@@ -28,7 +42,7 @@ class Cli(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.path = Path(self.tmp.name) / "in.log"
         self.path.write_bytes(LOG)
-        self.want = analyzer.report_bytes(LOG)
+        self.want = WANT_LOG
 
     def test_file_to_stdout(self):
         r = run(str(self.path))

@@ -38,9 +38,9 @@ A second read-only review of the revised doc found no problem in the normalizati
 
 Lesson: the first review found problems in the rules themselves, and the second found them in the surrounding machinery. Both times the findings were cheap to confirm by running a few lines of code, which is why the doc now says what to run.
 
-## 3. Step 1a, the Python analyzer and its tests (written by Claude Sonnet, proposed entry, pending owner approval)
+## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
 
-Three mistakes were made while building the analyzer. All were in tests, none in the spec. Each was caught by running the tests, not by reading them.
+Three mistakes were made by the AI drafting model while building the analyzer. All were in tests, none in the spec. Each was caught by running the tests, not by reading them.
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
