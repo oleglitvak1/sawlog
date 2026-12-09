@@ -43,11 +43,11 @@ Use only generated or public log data. Never commit logs from work or any real s
 - PyPI: `sawlog` 0.0.1 published (placeholder).
 - Domain: sawlog.org, registered at Cloudflare.
 - `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
-- Build has not started. Next step is item 1 of the plan.
+- Step 1a (Python analyzer, both normalizers, CLI, tests) is built and in review. Next: 1b, the log generator. Process rules for every session are in `CLAUDE.md`.
 
 ## Working agreements
 
 - Oleg prefers fewer em dashes in writing.
 - Never paste API tokens or credentials into chat or commit them. Oleg handles all account logins and token steps himself.
-- Commit and push only when asked.
+- Commit and push only when asked, except for the end-of-session PR and review loop described in `CLAUDE.md`, which the owner has authorised as standing process (session branch only, never `main`, never merge).
 - Not legal advice: a trademark search for "Sawlog" has not been done; the earlier check covered GitHub and package names only.

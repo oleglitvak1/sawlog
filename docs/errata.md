@@ -37,3 +37,15 @@ A second read-only review of the revised doc found no problem in the normalizati
 | The fuzz alphabet lacked `+ @ % ~` and a non-hex letter, and cut-position fixtures were missing | Review | Alphabet extended, fixtures added |
 
 Lesson: the first review found problems in the rules themselves, and the second found them in the surrounding machinery. Both times the findings were cheap to confirm by running a few lines of code, which is why the doc now says what to run.
+
+## 3. Step 1a, the Python analyzer and its tests (written by Claude Sonnet, proposed entry, pending owner approval)
+
+Three mistakes were made while building the analyzer. All were in tests, none in the spec. Each was caught by running the tests, not by reading them.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| A test asserted that normalizing the output of the normalizer again changes nothing. The spec never says that. `/10.0.0.1:80/x` becomes `<PATH>:<NUM>/x`, and on a second run `/x` is a fresh path because `>` is a non-word byte | The test failed against the (correct) scanner | Replaced by the claim the spec does make: a placeholder is never re-matched on its own |
+| A whole-file fixture expected `bytes` of 63 for two 31-byte lines joined by CRLF. 31 + 2 + 31 is 64 | The test failed. The analyzer's number was checked by hand and was right | Fixed the expected value |
+| The first scan versus `re` fuzz drew random strings from the adversarial alphabet and mixed fragments. A deliberately broken `re` pattern (IP port allowed 6 digits instead of 5) survived 300,000 cases, because that shape is rare in random text | A mutation check: break one `re` rule on purpose and see whether the fuzz notices. The table test caught it, the fuzz did not | Added a structured generator that perturbs the length of each part (octets, ports, UUID groups, hex runs). It catches all six mutations tried |
+
+Lesson: a fuzz that has never failed has not been shown to work. Break the thing on purpose and see.

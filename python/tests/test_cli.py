@@ -1,0 +1,80 @@
+"""Command line (design doc section 7)."""
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from sawlog_ref import analyzer
+
+PYDIR = Path(__file__).resolve().parent.parent
+LOG = (b"2026-01-01T00:00:00.000Z INFO job 1 done\n"
+       b"junk\n"
+       b"2026-01-01T00:00:01.000Z ERROR job 2 failed\n")
+
+
+def run(*args, stdin=None):
+    env = dict(os.environ, PYTHONPATH=str(PYDIR))
+    return subprocess.run(
+        [sys.executable, "-m", "sawlog_ref.analyzer", *args],
+        input=stdin, capture_output=True, cwd=tempfile.gettempdir(), env=env,
+    )
+
+
+class Cli(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / "in.log"
+        self.path.write_bytes(LOG)
+        self.want = analyzer.report_bytes(LOG)
+
+    def test_file_to_stdout(self):
+        r = run(str(self.path))
+        self.assertEqual((r.returncode, r.stdout, r.stderr), (0, self.want, b""))
+
+    def test_stdin(self):
+        r = run("-", stdin=LOG)
+        self.assertEqual((r.returncode, r.stdout), (0, self.want))
+
+    def test_out_file(self):
+        out = Path(self.tmp.name) / "report.json"
+        r = run("--out", str(out), str(self.path))
+        self.assertEqual((r.returncode, r.stdout), (0, b""))
+        self.assertEqual(out.read_bytes(), self.want)
+
+    def test_normalizer_re_same_bytes(self):
+        r = run("--normalizer", "re", "--no-cache", str(self.path))
+        self.assertEqual((r.returncode, r.stdout), (0, self.want))
+
+    def test_normalizer_scan_explicit(self):
+        r = run("--normalizer", "scan", str(self.path))
+        self.assertEqual((r.returncode, r.stdout), (0, self.want))
+
+    def test_all_unparsed_is_success(self):
+        self.path.write_bytes(b"junk\nmore junk\n")
+        r = run(str(self.path))
+        self.assertEqual(r.returncode, 0)
+
+    def test_missing_input_exit_2(self):
+        r = run(str(Path(self.tmp.name) / "nope.log"))
+        self.assertEqual(r.returncode, 2)
+        self.assertEqual(r.stdout, b"")
+        self.assertTrue(r.stderr)
+
+    def test_unwritable_out_exit_2(self):
+        r = run("--out", str(Path(self.tmp.name) / "no" / "dir" / "r.json"), str(self.path))
+        self.assertEqual(r.returncode, 2)
+
+    def test_usage_errors_exit_2(self):
+        self.assertEqual(run().returncode, 2)
+        self.assertEqual(run("--normalizer", "bogus", str(self.path)).returncode, 2)
+
+    def test_bytes_counts_stdin_to_eof(self):
+        r = run("-", stdin=b"abc")
+        self.assertIn(b'"bytes":3', r.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()
