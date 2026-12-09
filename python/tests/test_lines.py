@@ -86,6 +86,30 @@ class ParseLine(unittest.TestCase):
                 self.assertIsNone(analyzer.parse_line(line))
 
 
+class TimestampShape(unittest.TestCase):
+    """Change exactly one of the 24 timestamp bytes: the line must be unparsed.
+
+    Digit positions get a letter, a slash and a colon.  Literal positions get a
+    digit, a letter and a neighbouring literal.
+    """
+
+    SHAPE = b"dddd-dd-ddTdd:dd:dd.dddZ"
+
+    def test_valid_base(self):
+        self.assertIsNotNone(analyzer.parse_line(TS + b" INFO x"))
+
+    def test_every_position(self):
+        for i, shape in enumerate(self.SHAPE):
+            if shape == ord("d"):
+                subs = b"a/:\x80"
+            else:
+                subs = b"0a" + bytes(c for c in b"-T:.Z " if c != shape)
+            for sub in subs:
+                bad = TS[:i] + bytes([sub]) + TS[i + 1:]
+                with self.subTest(position=i, byte=sub):
+                    self.assertIsNone(analyzer.parse_line(bad + b" INFO x"))
+
+
 class EdgeTotals(unittest.TestCase):
     """Section 2 fixtures with the expected totals, written by hand."""
 

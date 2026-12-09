@@ -7,9 +7,10 @@ import unittest
 from pathlib import Path
 
 PYDIR = Path(__file__).resolve().parent.parent
-LOG = (b"2026-01-01T00:00:00.000Z INFO job 1 done\n"
+# Contains a CRLF line and a non-UTF-8 byte: text-mode reading would change both.
+LOG = (b"2026-01-01T00:00:00.000Z INFO job 1 done\r\n"
        b"junk\n"
-       b"2026-01-01T00:00:01.000Z ERROR job 2 failed\n")
+       b"2026-01-01T00:00:01.000Z ERROR job 2 failed \x80\n")
 
 
 # Hand-written expected report for LOG (not produced by the analyzer).
@@ -20,10 +21,10 @@ WANT_LOG = (
     b'{"count":1,"first_line":1,"first_ts":"2026-01-01T00:00:00.000Z","last_line":1,'
     b'"last_ts":"2026-01-01T00:00:00.000Z","levels":{"INFO":1},"template":"job <NUM> done"},'
     b'{"count":1,"first_line":3,"first_ts":"2026-01-01T00:00:01.000Z","last_line":3,'
-    b'"last_ts":"2026-01-01T00:00:01.000Z","levels":{"ERROR":1},"template":"job <NUM> failed"}],'
+    b'"last_ts":"2026-01-01T00:00:01.000Z","levels":{"ERROR":1},"template":"job <NUM> failed \\udc80"}],'
     b'"templates_total":2,'
     b'"time":{"first":"2026-01-01T00:00:00.000Z","last":"2026-01-01T00:00:01.000Z"},'
-    b'"totals":{"blank":0,"bytes":90,"lines":3,"parsed":2,"unparsed":1},'
+    b'"totals":{"blank":0,"bytes":93,"lines":3,"parsed":2,"unparsed":1},'
     b'"unparsed_samples":[{"line":2,"text":"junk"}]}\n'
 )
 
@@ -56,6 +57,13 @@ class Cli(unittest.TestCase):
         out = Path(self.tmp.name) / "report.json"
         r = run("--out", str(out), str(self.path))
         self.assertEqual((r.returncode, r.stdout), (0, b""))
+        self.assertEqual(out.read_bytes(), self.want)
+
+    def test_out_overwrites_existing_file(self):
+        out = Path(self.tmp.name) / "report.json"
+        out.write_bytes(b"x" * 5000)
+        r = run("--out", str(out), str(self.path))
+        self.assertEqual(r.returncode, 0)
         self.assertEqual(out.read_bytes(), self.want)
 
     def test_normalizer_re_same_bytes(self):

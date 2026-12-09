@@ -273,6 +273,48 @@ EXPECTED_F = (
 )
 
 
+# Tie-break: equal counts are ordered by first_line, not last_line or first_ts.
+# Lines a, b, b, a with falling timestamps: first lines 1, 2 (a first), last
+# lines 4, 3 (b first if wrongly keyed on last_line), first_ts 09, 08 (b first
+# if wrongly keyed on timestamp).
+FIXTURE_G = (
+    b"2026-01-01T00:00:09.000Z INFO a\n"
+    b"2026-01-01T00:00:08.000Z INFO b\n"
+    b"2026-01-01T00:00:07.000Z INFO b\n"
+    b"2026-01-01T00:00:06.000Z INFO a\n"
+)
+EXPECTED_G = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":0,"FATAL":0,"INFO":4,"TRACE":0,"WARN":0},'
+    b'"new":[],"rare":[],'
+    b'"templates":['
+    b'{"count":2,"first_line":1,"first_ts":"2026-01-01T00:00:09.000Z","last_line":4,'
+    b'"last_ts":"2026-01-01T00:00:06.000Z","levels":{"INFO":2},"template":"a"},'
+    b'{"count":2,"first_line":2,"first_ts":"2026-01-01T00:00:08.000Z","last_line":3,'
+    b'"last_ts":"2026-01-01T00:00:07.000Z","levels":{"INFO":2},"template":"b"}],'
+    b'"templates_total":2,'
+    b'"time":{"first":"2026-01-01T00:00:09.000Z","last":"2026-01-01T00:00:06.000Z"},'
+    b'"totals":{"blank":0,"bytes":128,"lines":4,"parsed":4,"unparsed":0},'
+    b'"unparsed_samples":[]}\n'
+)
+
+# A trailing tab stays in the template; of "\r\r\n" only one CR is stripped, so
+# the sample keeps one CR.
+FIXTURE_H = b"2026-01-01T00:00:00.000Z INFO t\t\njunk\r\r\n"
+EXPECTED_H = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":0,"FATAL":0,"INFO":1,"TRACE":0,"WARN":0},'
+    b'"new":[],"rare":[1],'
+    b'"templates":[{"count":1,"first_line":1,"first_ts":"2026-01-01T00:00:00.000Z",'
+    b'"last_line":1,"last_ts":"2026-01-01T00:00:00.000Z","levels":{"INFO":1},'
+    b'"template":"t\\t"}],'
+    b'"templates_total":1,'
+    b'"time":{"first":"2026-01-01T00:00:00.000Z","last":"2026-01-01T00:00:00.000Z"},'
+    b'"totals":{"blank":0,"bytes":40,"lines":2,"parsed":1,"unparsed":1},'
+    b'"unparsed_samples":[{"line":2,"text":"junk\\r"}]}\n'
+)
+
+
 def _log(templates, blanks=0):
     """One INFO line per entry, then blank lines.  Timestamps are not the point here."""
     return b"".join(
@@ -336,6 +378,12 @@ class WholeFile(unittest.TestCase):
             with self.subTest(normalizer=name):
                 out = analyzer.report_bytes(data, name)
                 self.assertIn(b'"template":"' + b"g" * 252 + b' <PA"}', out)
+
+    def test_g_tie_break_is_first_line(self):
+        self.check(FIXTURE_G, EXPECTED_G)
+
+    def test_h_leftover_cr_and_trailing_tab(self):
+        self.check(FIXTURE_H, EXPECTED_H)
 
     def test_e_sort_by_count_and_multi_level(self):
         self.check(FIXTURE_E, EXPECTED_E)

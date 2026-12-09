@@ -40,7 +40,7 @@ Lesson: the first review found problems in the rules themselves, and the second 
 
 ## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
 
-Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (an Opus sub-agent, two rounds).
+Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (an Opus sub-agent, several rounds).
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
@@ -50,5 +50,6 @@ Mistakes made by the AI drafting model while building the analyzer. None were in
 | The CLI test took its expected report from `analyzer.report_bytes`, the code under test, which breaks the rule in design doc section 8 | PR review, round 1 | Literal hand-written expected report |
 | Every whole-file fixture had counts that sorted the same way as first lines, one level per template, and no template near the 90% mark, so the count-descending sort, per-template level counting and the `new` boundary and denominator were untested | PR review, round 1, by mutation: the reviewer changed each rule and the suite still passed | Added a sort and multi-level fixture and boundary tests for `new` (exactly 90%, blank and unparsed lines in the denominator). All four mutants are now killed |
 | No test showed that a template or a sample keeps leading and trailing whitespace, so a `strip()` in the wrong place survived | PR review, round 2, by mutation | Added a whitespace fixture with its report written by hand |
+| The 24-byte timestamp shape check was effective at only 4 of its 24 positions (the other negative cases were rejected earlier by the space check, or were bad at two positions at once). The equal-count tie-break could not be told from last-line or first-timestamp order. The CLI log was pure ASCII with LF endings, so reading the input in text mode would have gone unnoticed | PR review, round 3, by mutation | One case per timestamp byte, a tie-break fixture with reversed last lines and timestamps, a CRLF line and an invalid byte in the CLI log, a leftover-CR and trailing-tab fixture, and an `--out` overwrite test |
 
-Lesson: a fuzz or a fixture that has never failed has not been shown to work. Break the thing on purpose and see. Independent review found three gaps that the author's own tests missed, each by mutation.
+Lesson: a fuzz or a fixture that has never failed has not been shown to work. Break the thing on purpose and see. Independent review found gaps that the author's own tests missed, each by mutation.
