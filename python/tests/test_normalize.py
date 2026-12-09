@@ -146,6 +146,43 @@ class NormalizeTable(unittest.TestCase):
                     self.assertEqual(fn(b"a " + ph + b" b"), b"a " + ph + b" b")
 
 
+class ByteClassSweep(unittest.TestCase):
+    """Pin the path and word byte classes for all 256 byte values.
+
+    The sets are written out here from section 4, not taken from the code.
+    """
+
+    PATH = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_.-/+@%~")
+
+    def test_path_byte_class(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                got = fn(b"/a" + bytes([b]) + b"c")
+                want = b"<PATH>" if b in self.PATH else b"<PATH>" + bytes([b]) + b"c"
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, want)
+
+    def test_non_path_bytes_are_boundaries(self):
+        # Not path bytes, so not word bytes: an IP between two of them matches.
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                if b in self.PATH:
+                    continue
+                got = fn(bytes([b]) + b"1.2.3.4" + bytes([b]))
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, bytes([b]) + b"<IP>" + bytes([b]))
+
+    def test_letters_and_underscore_are_word_bytes(self):
+        # Word bytes next to the number block the IP (and leave NUM to rewrite it).
+        word = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_"
+        for name, fn in NORMALIZERS.items():
+            for b in word:
+                got = fn(bytes([b]) + b"1.2.3.4" + bytes([b]))
+                want = bytes([b]) + b"<NUM>.<NUM>" + bytes([b])
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, want)
+
+
 class TemplateCut(unittest.TestCase):
     def test_constant(self):
         self.assertEqual(analyzer.TEMPLATE_MAX, 256)
