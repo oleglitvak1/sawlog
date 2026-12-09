@@ -41,7 +41,7 @@ Use only generated or public log data. Never commit logs from work or any real s
 - GitHub: https://github.com/oleglitvak1/sawlog (public, license `MIT OR Apache-2.0`).
 - crates.io: `sawlog` 0.0.1 published (placeholder).
 - PyPI: `sawlog` 0.0.1 published (placeholder).
-- Domain: registered at Cloudflare.
+- Domain: sawlog.org, registered at Cloudflare.
 - `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
 - Build has not started. Next step is item 1 of the plan.
 
