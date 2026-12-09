@@ -1,0 +1,39 @@
+# Errata: what the AI got wrong, and which check caught it
+
+This is the running record asked for in `NOTES.md` (proof method, item 5). Each entry says what was wrong, who or what caught it, and what changed. The drafts come from an AI model. Reviews, tests, the Python oracle and benchmarks decide what is right.
+
+## 1. Step 1 design doc, first draft (reviewed by a different model)
+
+An independent review by a different model, run read-only against the draft, found problems the drafting model did not. Four of the most serious were reproduced with throwaway Python before the doc was revised.
+
+| Problem in the draft | How it was caught | Fix |
+|---|---|---|
+| The IP rule did not say whether the optional port may be given up, so a regex and a hand-written scanner would disagree on `10.0.3.17:123456` | Review, reproduced with Python `re` | Rule states the retry without the port, with both examples in the table |
+| "Non-ASCII is escaped" left the JSON escape table open (DEL, ESC, case of hex, surrogate pairs) | Review, reproduced with `json.dumps` | Exact escape table in section 5 |
+| The `\xNN` escape for invalid bytes collided with literal `\x80` text | Review, reproduced | Replaced by `surrogateescape` (`\udc80`), which is injective |
+| An empty file counted as one blank line under one natural implementation and as zero under another | Review, reproduced | Spec says an empty file has zero lines, plus fixtures |
+| `<HEX>` letter case and `0X` unstated | Review | Stated: either case, both `0x` and `0X` |
+| Five passes can be wrongly fused into one scanner (about 0.5% of random strings differ) | Review, fuzzing | Passes declared normative, fusion allowed only if fuzz-proven equivalent |
+| The tiny generator could not meet its own coverage contract (long line larger than the file, rare events absent from about 1,000 lines) | Review | Scheduled guaranteed events, scaled long line, manifest |
+| Random invalid bytes and truncations would flood `rare` with generator noise | Review | Bad bytes and cut points drawn from small fixed sets |
+| End-to-end tests checked only totals, which hold even for a wrong normalizer | Review | Generator manifest as an independent check |
+| No analyzer command line, and a pure scanner would be a weak speed yardstick | Review | Section 7: interface, and a regex variant as the fair baseline |
+
+Lesson: a spec written by one model has blind spots that a different model, plus a few lines of executable checking, finds quickly. Every claim in the revised doc that could be run was run.
+
+## 2. Step 1 design doc, revised version (second review by a different model)
+
+A second read-only review of the revised doc found no problem in the normalization, decoding or JSON rules (a scanner written only from the text matched a regex version on 950,000 fuzz cases). The remaining problems were in the generator and the harness, and a few ambiguous sentences.
+
+| Problem in the revision | How it was caught | Fix |
+|---|---|---|
+| The report cache was keyed by input hash only, so an oracle fix would serve stale reports, and a `scan` versus `re` check would read the cached report and never run | Review | Key includes `format_version` and a hash of the analyzer source. `--no-cache` for the scan versus re check |
+| The manifest assumed one template per shape and did not guarantee distinct expected templates or unique one-offs | Review | Expected template is a function of vocabulary choices, distinctness is asserted at startup, one-offs use a digit-free counter, manifest keyed by template |
+| A message starting with a space (`INFO  x`) had two readings | Review | Grammar says the byte after the level is a space and the message is everything after it |
+| The non-empty final segment rule was not tied to the CR strip (`\r` gave 1 line or 0) | Review | Checked on raw bytes, with expected totals for each fixture |
+| `totals.bytes`, size units, what `--clean` keeps, event overlap, and the long line filler were unspecified | Review | Defined in sections 5 and 6 |
+| The chunk-merge notes missed chunk boundaries, per-template levels, merge-time `rare`, and the full-normalize-before-cut rule | Review | Section 10 rewritten |
+| The known-limitation note about URLs was wrong | Review | Reworded with an example |
+| The fuzz alphabet lacked `+ @ % ~` and a non-hex letter, and cut-position fixtures were missing | Review | Alphabet extended, fixtures added |
+
+Lesson: the first review found problems in the rules themselves, and the second found them in the surrounding machinery. Both times the findings were cheap to confirm by running a few lines of code, which is why the doc now says what to run.
