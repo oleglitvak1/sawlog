@@ -1,0 +1,53 @@
+# Sawlog: project handoff notes
+
+Read this first in any new session. It captures decisions made so far so nothing has to be re-explained.
+
+## Goal
+
+Build a very fast log analyzer in Rust as a showcase of careful, effective AI-assisted engineering. Owner: Oleg (Engineering Manager). The result should be useful on its own, and the way it is built and proven should be easy to explain to hiring managers.
+
+The plain-English paper (why and how) lives in Claude Docs: https://claude.ai/artifact/6U44T1cnFMPwtn3pN9onZ2
+
+## Design in one paragraph
+
+One reusable core engine with three front ends: a command-line tool, a Python package (PyO3 + maturin), and an "agent mode" that returns a short, token-bounded summary for AI assistants. The engine reads big files in large blocks (mmap), splits the work across cores (Rayon), groups similar lines into templates with counts, first/last occurrence and rare/new messages, then merges per-core results into one short report. Format support is swappable (logs first; later maybe robot recordings, audio, dataset shards).
+
+## Proof method (non-negotiable)
+
+1. Build the slow Python version first. It is the speed yardstick and the correctness oracle.
+2. Differential testing: Python and Rust must give identical answers on the same files, including messy ones. Any mismatch is a bug before any speed number counts.
+3. Benchmark step by step: single core, then multi-core, then SIMD only where measurement shows a gain.
+4. Compare against good existing tools (for example ripgrep-style baselines), not just a naive script. Report honestly if we only tie.
+5. Use AI for first drafts; tests, the Python oracle and benchmarks decide what is right. Keep a short record of what the AI got wrong and how the checks caught it.
+6. Agent mode: pilot of a few dozen tasks comparing raw logs vs squeezed logs on tokens used and root-cause success. Needs paid API usage.
+7. Benchmark on real hardware (Oleg's machine), not a shared cloud sandbox.
+
+## Plan
+
+1. Plain Python version plus a realistic log generator (include failing builds and test runs).
+2. Benchmark harness and the answer-comparison check.
+3. Rust engine, single core. Measure.
+4. Multi-core. Measure again.
+5. Pattern grouping, short report, agent mode.
+6. Package as CLI and Python package.
+7. Run the agent-mode pilot and write up results.
+8. Review, talk to a few potential users, pick the next area.
+
+Use only generated or public log data. Never commit logs from work or any real system.
+
+## Status
+
+- Name: **Sawlog** (chosen over Bucksaw, which collides with KoffeinFlummi/bucksaw on GitHub).
+- GitHub: https://github.com/oleglitvak1/sawlog (public, license `MIT OR Apache-2.0`).
+- crates.io: `sawlog` 0.0.1 published (placeholder).
+- PyPI: `sawlog` 0.0.1 published (placeholder).
+- Domain: registered at Cloudflare.
+- `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
+- Build has not started. Next step is item 1 of the plan.
+
+## Working agreements
+
+- Oleg prefers fewer em dashes in writing.
+- Never paste API tokens or credentials into chat or commit them. Oleg handles all account logins and token steps himself.
+- Commit and push only when asked.
+- Not legal advice: a trademark search for "Sawlog" has not been done; the earlier check covered GitHub and package names only.
