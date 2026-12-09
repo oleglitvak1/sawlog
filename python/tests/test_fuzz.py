@@ -91,6 +91,16 @@ class ScanVersusRe(unittest.TestCase):
             cases += frontier
         self.agree(cases)
 
+    def test_committed_corpus_is_current(self):
+        from tests import make_corpus
+        corpus = Path(__file__).parent / "corpus"
+        built = make_corpus.build()
+        self.assertEqual(sorted(p.name for p in corpus.glob("*.log")), sorted(built))
+        for name, data in built.items():
+            with self.subTest(file=name):
+                self.assertEqual((corpus / name).read_bytes(), data,
+                                 "stale corpus: run python3 -m tests.make_corpus")
+
     def test_whole_report_agrees_on_fixtures_and_corpus(self):
         corpus = Path(__file__).parent / "corpus"
         files = sorted(corpus.glob("*.log"))

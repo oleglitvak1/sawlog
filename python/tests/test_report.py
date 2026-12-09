@@ -315,6 +315,34 @@ EXPECTED_H = (
 )
 
 
+# All six levels are not needed, but TRACE and FATAL must be counted in the right
+# slots, per-template level keys come out sorted (ERROR, FATAL, TRACE, WARN, not
+# severity order), and time.first / time.last come from parsed lines only: the
+# first and last lines have a valid timestamp but are unparsed (WARNING is not
+# a level; INFO has no trailing space).
+FIXTURE_I = (
+    b"2026-01-01T00:00:00.000Z WARNING x\n"
+    b"2026-01-01T00:00:01.000Z TRACE m\n"
+    b"2026-01-01T00:00:02.000Z WARN m\n"
+    b"2026-01-01T00:00:03.000Z ERROR m\n"
+    b"2026-01-01T00:00:04.000Z FATAL m\n"
+    b"2026-01-01T00:00:09.000Z INFO\n"
+)
+EXPECTED_I = (
+    b'{"format_version":1,'
+    b'"levels":{"DEBUG":0,"ERROR":1,"FATAL":1,"INFO":0,"TRACE":1,"WARN":1},'
+    b'"new":[],"rare":[],'
+    b'"templates":[{"count":4,"first_line":2,"first_ts":"2026-01-01T00:00:01.000Z",'
+    b'"last_line":5,"last_ts":"2026-01-01T00:00:04.000Z",'
+    b'"levels":{"ERROR":1,"FATAL":1,"TRACE":1,"WARN":1},"template":"m"}],'
+    b'"templates_total":1,'
+    b'"time":{"first":"2026-01-01T00:00:01.000Z","last":"2026-01-01T00:00:04.000Z"},'
+    b'"totals":{"blank":0,"bytes":196,"lines":6,"parsed":4,"unparsed":2},'
+    b'"unparsed_samples":[{"line":1,"text":"2026-01-01T00:00:00.000Z WARNING x"},'
+    b'{"line":6,"text":"2026-01-01T00:00:09.000Z INFO"}]}\n'
+)
+
+
 def _log(templates, blanks=0):
     """One INFO line per entry, then blank lines.  Timestamps are not the point here."""
     return b"".join(
@@ -386,6 +414,9 @@ class WholeFile(unittest.TestCase):
             with self.subTest(normalizer=name):
                 out = analyzer.report_bytes(data, name)
                 self.assertIn(b'"template":"' + b"g" * 252 + b' <PA"}', out)
+
+    def test_i_all_levels_key_order_and_time_from_parsed_lines(self):
+        self.check(FIXTURE_I, EXPECTED_I)
 
     def test_g_tie_break_is_first_line(self):
         self.check(FIXTURE_G, EXPECTED_G)

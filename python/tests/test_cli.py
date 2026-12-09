@@ -93,6 +93,12 @@ class Cli(unittest.TestCase):
         self.assertEqual(run().returncode, 2)
         self.assertEqual(run("--normalizer", "bogus", str(self.path)).returncode, 2)
 
+    def test_empty_stdin_is_the_empty_report(self):
+        r = run("-", stdin=b"")
+        self.assertEqual(r.returncode, 0)
+        self.assertIn(b'"totals":{"blank":0,"bytes":0,"lines":0,"parsed":0,"unparsed":0}', r.stdout)
+        self.assertIn(b'"templates":[]', r.stdout)
+
     def test_bytes_counts_stdin_to_eof(self):
         r = run("-", stdin=b"abc")
         self.assertIn(b'"bytes":3', r.stdout)
