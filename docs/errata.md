@@ -72,7 +72,7 @@ Mistakes made by the AI drafting model while writing the two checks that came ou
 
 Lesson: this is entry 3 again, one level up. The checking tools needed the same treatment as the code they check.
 
-## 5. Generated mutants and the review loop (proposed entry, pending owner approval)
+## 5. Generated mutants and the review loop (approved by the owner)
 
 Mistakes made by the AI drafting model while building the generator and the ratchet, and gaps in older tests that the generator found on its first full run.
 
