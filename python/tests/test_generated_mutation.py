@@ -584,6 +584,31 @@ class Selection(unittest.TestCase):
         got = gmc.select(self.MUTS, 30, 1)
         self.assertEqual([(m.file, m.line) for m in got], sorted((m.file, m.line) for m in got))
 
+    def test_shards_partition_the_mutants(self):
+        parts = [gmc.select(self.MUTS, None, 0, shard=(i, 3)) for i in (1, 2, 3)]
+        ids = [m.id for part in parts for m in part]
+        self.assertEqual(sorted(ids), sorted(m.id for m in self.MUTS))  # together everything, nothing twice
+        self.assertEqual(len(set(ids)), len(ids))
+        sizes = sorted(len(p) for p in parts)
+        self.assertLessEqual(sizes[-1] - sizes[0], 1)  # balanced
+
+    def test_a_shard_does_not_depend_on_input_order_and_keeps_line_order(self):
+        a = gmc.select(self.MUTS, None, 0, shard=(2, 4))
+        b = gmc.select(list(reversed(self.MUTS)), None, 0, shard=(2, 4))
+        self.assertEqual([m.id for m in a], [m.id for m in b])
+        self.assertEqual([(m.file, m.line) for m in a], sorted((m.file, m.line) for m in a))
+
+    def test_parse_shard(self):
+        self.assertEqual(gmc.parse_shard("2/4"), (2, 4))
+        for bad in ("0/4", "5/4", "1/0", "a/b", "3", "1/2/3", "-1/2", ""):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    gmc.parse_shard(bad)
+
+    def test_shard_and_sample_cannot_be_combined(self):
+        with self.assertRaises(ValueError):
+            gmc.select(self.MUTS, 5, 0, shard=(1, 2))
+
     def test_sample_larger_than_the_pool_selects_everything(self):
         self.assertEqual(len(gmc.select(self.MUTS, 10 ** 6, 1)), len(self.MUTS))
 
@@ -1019,6 +1044,25 @@ class EndToEnd(unittest.TestCase):
         entries[0]["scope"] = "somewhere_else"
         ledger.write_text(json.dumps({"version": 1, "equivalents": entries}))
         self.assertEqual(gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60).exit_code(), 1)
+
+    def test_shards_together_run_everything_and_say_which_shard_ran(self):
+        total = len(mg.generate(self.root, [F]))
+        ran = 0
+        for i in (1, 2):
+            out = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, shard=(i, 2))
+            ran += len(out.results)
+            self.assertIn("shard %d/2" % i, out.text)
+        self.assertEqual(ran, total)
+
+    def test_main_accepts_shard_and_rejects_a_bad_one(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gmc.main(["--shard", "1/40", "-j", "4", "--ledger", str(self.empty)], root=self.root, files=[F])
+        self.assertIn("shard 1/40", out.getvalue())
+        self.assertIn(code, (0, 1))
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+            gmc.main(["--shard", "9/2"], root=self.root, files=[F])
+        self.assertEqual(cm.exception.code, 2)
 
     def test_filter_runs_only_matching_mutants_and_says_so(self):
         part = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, only="/int+1/")
