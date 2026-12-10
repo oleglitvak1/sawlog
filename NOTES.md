@@ -33,8 +33,6 @@ One reusable core engine with three front ends: a command-line tool, a Python pa
 7. Run the agent-mode pilot and write up results.
 8. Review, talk to a few potential users, pick the next area.
 
-Use only generated or public log data. Never commit logs from work or any real system.
-
 ## Status
 
 - Name: **Sawlog** (chosen over Bucksaw, which collides with KoffeinFlummi/bucksaw on GitHub).
@@ -47,6 +45,7 @@ Use only generated or public log data. Never commit logs from work or any real s
 
 ## Working agreements
 
+- Use only generated or public log data. Never commit logs from work or any real system.
 - Oleg prefers fewer em dashes in writing.
 - Never paste or ask for API tokens or credentials, and never commit them. Oleg handles all account logins and token steps himself.
 - A time measured in a cloud sandbox is a labelled smoke test only, never a published benchmark.

@@ -7,9 +7,9 @@ from pathlib import Path
 
 from sawlog_ref import analyzer
 
-# Cases per fuzz test.  CI runs 200000 once a week.  Some mutants (for example a wider
-# character class in one re group) need more than 20000 cases to be found by chance, so
-# any bug the fuzz finds late should also get a table row that finds it every time.
+# Cases per fuzz test.  CI runs 200000 once a week.  The fuzz can miss a mutant at any depth
+# (the generators never put a bad byte inside a UUID group, for example), so pin each
+# rule with table rows or a byte sweep, and use the fuzz as a second line of defence.
 N = int(os.environ.get("SAWLOG_FUZZ_N", "20000"))
 
 ALPHABET = (b"0123456789abcdefABCDEF" b"xX./-:_+@%~gZ<> " b"\x80\xc3\xff\xe2")

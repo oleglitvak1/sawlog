@@ -80,6 +80,7 @@ TABLE = [
     ("aaaaaaaa_1111-2222-3333-444444444444", "aaaaaaaa_<NUM>-<NUM>-<NUM>-<NUM>"),
     ("aaaaaaaa-1111-2222-3333_444444444444", "aaaaaaaa-<NUM>-<NUM>-<NUM>_<NUM>"),
     ("deadbeef-1234-5678-123456789abc", "deadbeef-<NUM>-<NUM>-<HEX>"),
+    ("aaaaaaaa-1111-2222-3333-4444-555555555555", "aaaaaaaa-<NUM>-<NUM>-<NUM>-<NUM>-<NUM>"),   # 6 groups
     ("a1b2c3dx", "a<NUM>b<NUM>c<NUM>dx"),      # x is not a hex digit outside the 0x prefix
     # --- rule 3 IP ---
     ("1.2.3.4", "<IP>"),
@@ -184,6 +185,60 @@ class ByteClassSweep(unittest.TestCase):
                 want = bytes([b]) + b"<NUM>.<NUM>" + bytes([b])
                 with self.subTest(normalizer=name, byte=b):
                     self.assertEqual(got, want)
+
+
+class UuidSweep(unittest.TestCase):
+    """Substitute every byte at every position of a valid UUID.
+
+    The result is exactly <UUID> when the byte is a hex digit (group positions)
+    or '-' (separator positions), and contains no <UUID> otherwise.  Written
+    from section 4, so it pins the group classes and separators byte by byte.
+    """
+
+    BASE = b"aB3d5F7a-1b2C-3d4E-5f6A-7b8C9d0E1f2a"
+    SEPARATORS = (8, 13, 18, 23)
+    HEX = set(b"0123456789abcdefABCDEF")
+
+    def test_every_byte_at_every_position(self):
+        self.assertEqual(len(self.BASE), 36)
+        for name, fn in NORMALIZERS.items():
+            self.assertEqual(fn(self.BASE), b"<UUID>")
+            for pos in range(36):
+                good = {0x2D} if pos in self.SEPARATORS else self.HEX
+                for b in range(256):
+                    src = self.BASE[:pos] + bytes([b]) + self.BASE[pos + 1:]
+                    got = fn(src)
+                    with self.subTest(normalizer=name, position=pos, byte=b):
+                        if b in good:
+                            self.assertEqual(got, b"<UUID>")
+                        else:
+                            self.assertNotIn(b"<UUID>", got)
+
+    def test_deleting_or_inserting_a_byte_breaks_the_uuid(self):
+        # 35 or 37 bytes can never be 8-4-4-4-12.  Insertions are interior only:
+        # a non-word byte before or after a whole UUID is still a UUID.
+        for name, fn in NORMALIZERS.items():
+            for pos in range(36):
+                got = fn(self.BASE[:pos] + self.BASE[pos + 1:])
+                with self.subTest(normalizer=name, deleted=pos):
+                    self.assertNotIn(b"<UUID>", got)
+            for pos in range(1, 36):
+                for b in range(256):
+                    got = fn(self.BASE[:pos] + bytes([b]) + self.BASE[pos:])
+                    with self.subTest(normalizer=name, inserted_at=pos, byte=b):
+                        self.assertNotIn(b"<UUID>", got)
+
+
+class HexPrefixSweep(unittest.TestCase):
+    def test_only_x_makes_a_hex_literal(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                got = fn(b"0" + bytes([b]) + b"1f")
+                with self.subTest(normalizer=name, byte=b):
+                    if b in b"xX":
+                        self.assertEqual(got, b"<HEX>")
+                    else:
+                        self.assertNotIn(b"<HEX>", got)
 
 
 if __name__ == "__main__":
