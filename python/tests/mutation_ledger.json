@@ -480,6 +480,14 @@
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "d188762ea8",
+  "line": 253,
+  "op": "re-class",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F\\x80]{7",
+  "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 8 including byte 0x80)"
+ },
+ {
   "id": "d713fd5d60",
   "line": 156,
   "op": "int+1",
@@ -552,12 +560,28 @@
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "f087b713c7",
+  "line": 253,
+  "op": "re-opt",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
+  "reason": "equivalent: making the end check of the first lookahead optional is the same as dropping that check, which the final boundary repeats (checked on every string up to length 8)"
+ },
+ {
   "id": "f143771555",
   "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
+ },
+ {
+  "id": "f2e077665c",
+  "line": 138,
+  "op": "int-1",
+  "original": "1",
+  "replacement": "0",
+  "reason": "equivalent: -1 is only a failure marker; every caller tests e > 0, so 0 and -2 fail the same way"
  },
  {
   "id": "f5832665a8",
