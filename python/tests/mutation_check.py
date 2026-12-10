@@ -75,6 +75,8 @@ class Report:
 
 def apply_edits(source, mutant):
     """Return the mutated source, or raise ValueError saying what is wrong."""
+    if hasattr(mutant, "mutate"):  # generated mutants carry their own edits
+        return mutant.mutate(source)
     spans = []
     for old, new in mutant.edits():
         if old == new:
