@@ -69,3 +69,27 @@ jobs:
       - name: Mutation check
         working-directory: python
         run: python -m tests.mutation_check
+
+  generated-mutants:
+    # Machine-generated mutants of the analyzer (python/tests/mutation_generate.py), ratcheted against
+    # python/tests/mutation_ledger.json. A pull request runs a small sample (a different one each run);
+    # the weekly schedule and a manual dispatch run every mutant, which takes a long time.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Generated mutants
+        working-directory: python
+        env:
+          EVENT: ${{ github.event_name }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            python -m tests.mutation_generate --sample 60 --seed "$RUN_NUMBER"
+          else
+            python -m tests.mutation_generate
+          fi

@@ -16,6 +16,7 @@ import argparse
 import concurrent.futures as cf
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -107,11 +108,17 @@ def _run_suite(workdir, cmd, timeout):
     env = {k: v for k, v in os.environ.items() if k not in ("SAWLOG_FUZZ_N", "PYTHONPATH")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env[IN_MUTATION_RUN] = "1"  # lets tests of this tooling skip themselves inside a mutant copy
+    # Own process group: a hung mutant can leave grandchildren (the CLI tests start subprocesses),
+    # and those must die with the suite or they keep running, and keep their memory, for ever.
+    p = subprocess.Popen(list(cmd), cwd=workdir, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                         start_new_session=True)
     try:
-        p = subprocess.run(list(cmd), cwd=workdir, env=env, capture_output=True, timeout=timeout)
+        out, err = p.communicate(timeout=timeout)
     except subprocess.TimeoutExpired:
+        os.killpg(p.pid, signal.SIGKILL)
+        p.communicate()
         return False, "timeout after %ds" % timeout
-    tail = (p.stderr or p.stdout).decode("utf-8", "replace").strip().splitlines()
+    tail = (err or out).decode("utf-8", "replace").strip().splitlines()
     return p.returncode == 0, (tail[-1] if tail else "")
 
 

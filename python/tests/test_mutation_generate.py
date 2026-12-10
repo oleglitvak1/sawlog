@@ -117,6 +117,15 @@ CALC_TEST = (
 
 
 @unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class RealLedger(unittest.TestCase):
+    def test_every_ledger_entry_names_a_mutant_that_still_exists(self):
+        source = (mc.DEFAULT_ROOT / mg.DEFAULT_FILE).read_text(encoding="utf-8")
+        ids = {m.id for m in mg.generate(source, mg.DEFAULT_FILE)}
+        ledger = mg.load_ledger(mg.DEFAULT_LEDGER)  # also rejects empty or TODO reasons
+        self.assertEqual(sorted(set(ledger) - ids), [], "stale ledger entries: the code changed")
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 class Ratchet(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -173,6 +182,14 @@ class Ratchet(unittest.TestCase):
         rep = self.run_gen(self.entries(ids), sample=5, seed=1)
         self.assertEqual(len(rep.results), 5)
         self.assertEqual(rep.missing, [])
+
+    def test_only_runs_the_named_mutants(self):
+        ids = [r.id for r in self.run_gen([]).results][:3]
+        rep = self.run_gen([], only=ids)
+        self.assertEqual(sorted(r.id for r in rep.results), sorted(ids))
+        self.assertFalse(rep.full)
+        with self.assertRaises(ValueError):
+            self.run_gen([], only=["nosuchid"])
 
     def test_sampling_is_deterministic_by_seed(self):
         a = [r.id for r in self.run_gen([], sample=6, seed=7).results]

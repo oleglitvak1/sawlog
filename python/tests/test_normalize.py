@@ -262,5 +262,47 @@ class HexRunSweep(unittest.TestCase):
                     self.assertEqual(fn(b"1234567" + sep + b"a"), b"<NUM>" + sep + b"a")
 
 
+class IpSweep(unittest.TestCase):
+    """Substitute every byte at every position of a valid IP with a port (spec section 4, rule 3).
+
+    The whole string is exactly <IP> when the byte is a digit at a digit position, '.' at a dot
+    position or ':' at the port colon.  Any other byte leaves something other than a bare <IP>.
+    Octets are not range-checked, so 9 at the first position is fine.
+    """
+
+    BASE = b"255.20.30.40:56789"
+    DOTS = (3, 6, 9)
+    COLON = 12
+    DIGITS = set(b"0123456789")
+    WORD = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
+
+    def test_every_byte_at_every_position(self):
+        for name, fn in NORMALIZERS.items():
+            self.assertEqual(fn(self.BASE), b"<IP>")
+            for pos in range(len(self.BASE)):
+                good = {0x2E} if pos in self.DOTS else {0x3A} if pos == self.COLON else self.DIGITS
+                for b in range(256):
+                    got = fn(self.BASE[:pos] + bytes([b]) + self.BASE[pos + 1:])
+                    with self.subTest(normalizer=name, position=pos, byte=b):
+                        if b in good:
+                            self.assertEqual(got, b"<IP>")
+                        else:
+                            self.assertNotEqual(got, b"<IP>")
+
+    def test_the_byte_before_and_after_must_not_be_a_word_byte(self):
+        ip = b"255.20.30.255"
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                before, after = fn(bytes([b]) + ip), fn(ip + bytes([b]))
+                with self.subTest(normalizer=name, byte=b):
+                    if b in self.WORD:
+                        self.assertNotIn(b"<IP>", before)
+                        self.assertNotIn(b"<IP>", after)
+                    else:
+                        self.assertEqual(after, b"<IP>" + bytes([b]))
+                        # a '/' right before makes the whole thing a path (rule 1 runs first)
+                        self.assertEqual(before, b"<PATH>" if b == 0x2F else bytes([b]) + b"<IP>")
+
+
 if __name__ == "__main__":
     unittest.main()

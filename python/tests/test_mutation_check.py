@@ -2,6 +2,7 @@
 import os
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -88,6 +89,27 @@ class MutationCheck(unittest.TestCase):
                           jobs=1, timeout=2)
         self.assertEqual(self.status(rep, "hang"), "killed")
         self.assertIn("timeout", rep.results[0].detail)
+
+    def test_a_timeout_kills_the_whole_process_group_not_just_the_suite(self):
+        pidfile = self.root / "child.pid"
+        (self.root / "tests" / "test_child.py").write_text(
+            "import subprocess, sys, unittest\n"
+            "from pkg import calc\n\n\n"
+            "class C(unittest.TestCase):\n"
+            "    def test_spawn(self):\n"
+            "        if calc.add(1, 1) != 2:\n"
+            "            p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(120)'])\n"
+            "            open(%r, 'w').write(str(p.pid))\n"
+            "            p.wait()\n" % str(pidfile))
+        m = mc.Mutant("spawn", "pkg/calc.py", "return a + b", "return 3", "hangs in a grandchild")
+        mc.evaluate(self.root, [m], [], cmd=(sys.executable, "-m", "unittest", "tests.test_child"),
+                    jobs=1, timeout=3)
+        pid = int(pidfile.read_text())
+        self.addCleanup(lambda: os.path.exists("/proc/%d" % pid) and os.kill(pid, 9))
+        deadline = time.monotonic() + 5
+        while os.path.exists("/proc/%d" % pid) and time.monotonic() < deadline:
+            time.sleep(0.1)
+        self.assertFalse(os.path.exists("/proc/%d" % pid), "grandchild still running after the timeout")
 
     def test_mutant_that_does_not_compile_is_an_error_not_a_kill(self):
         m = mc.Mutant("syntax", "pkg/calc.py", "return a + b", "return a +", "broken syntax")

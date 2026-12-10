@@ -369,13 +369,18 @@ class GenReport:
 
 
 def evaluate_generated(root, file, ledger_path, sample=None, seed=0, jobs=None, timeout=30, cmd=mc.DEFAULT_CMD,
-                       progress=None):
+                       progress=None, only=None):
     root = Path(root)
     mutants = generate((root / file).read_text(encoding="utf-8"), file)
     by_id = {m.id: m for m in mutants}
     ledger = load_ledger(ledger_path)
     chosen = sorted(mutants, key=lambda m: m.id)
-    if sample is not None and sample < len(chosen):
+    if only is not None:
+        unknown = [i for i in only if i not in by_id]
+        if unknown:
+            raise ValueError("no such mutant id: %s" % ", ".join(unknown))
+        chosen = [by_id[i] for i in sorted(set(only))]
+    elif sample is not None and sample < len(chosen):
         chosen = sorted(random.Random(seed).sample(chosen, sample), key=lambda m: m.id)
     rep = mc.evaluate(root, chosen, [], cmd, jobs, timeout, progress)
     full = len(chosen) == len(mutants)
@@ -424,6 +429,7 @@ def main(argv=None, root=None, file=DEFAULT_FILE, ledger=DEFAULT_LEDGER):
     ap.add_argument("-j", "--jobs", type=int, default=None)
     ap.add_argument("--timeout", type=int, default=30,
                     help="seconds per suite run; a mutant that hangs (a loop that no longer advances) counts as killed")
+    ap.add_argument("--only", metavar="ID[,ID...]", help="run only these mutant ids (for triage)")
     ap.add_argument("--list", action="store_true", help="list the generated mutants and exit")
     args = ap.parse_args(argv)
     root = Path(root or mc.DEFAULT_ROOT)
@@ -440,7 +446,8 @@ def main(argv=None, root=None, file=DEFAULT_FILE, ledger=DEFAULT_LEDGER):
         if done % 100 == 0 or done == total:
             print("  ... %d/%d mutants done (%.0fs)" % (done, total, time.monotonic() - t0), file=sys.stderr, flush=True)
 
-    rep = evaluate_generated(root, file, ledger, args.sample, args.seed, args.jobs, args.timeout, progress=progress)
+    rep = evaluate_generated(root, file, ledger, args.sample, args.seed, args.jobs, args.timeout, progress=progress,
+                            only=args.only.split(",") if args.only else None)
     print(format_report(rep))
     print("(wall time %.0fs)" % (time.monotonic() - t0))
     return rep.exit_code()
