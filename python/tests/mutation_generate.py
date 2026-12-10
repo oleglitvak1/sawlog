@@ -299,10 +299,9 @@ def _regex_mutants(p):
                     body = nums[0] + ((b"," + nums[1]) if m.group(2) is not None else b"")
                     yield "re-quant", p[:m.start()] + b"{" + body + b"}" + p[m.end():]
     for a, close in classes:
-        body = p[a + 1:close]
         for probe in PROBES:
-            if bytes([probe]) in body:
-                continue
+            if re.fullmatch(p[a:close + 1], bytes([probe])):
+                continue  # the class already matches this byte, so widening cannot change anything
             lit = b"\\" + bytes([probe]) if probe in b"-" else bytes([probe])
             yield "re-class", p[:close] + lit + p[close:]
     for a, b in groups:

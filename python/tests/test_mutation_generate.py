@@ -81,11 +81,17 @@ class Operators(unittest.TestCase):
 
     def test_regex_class_widened_lookaround_removed_optional_toggled(self):
         got = self.patterns()
-        self.assertIn(rb"(?<![a-zg])x{2,3}[0-9]?(?:-y)?[ab]", got)    # class widened by g
+        self.assertIn(rb"(?<![a-z_])x{2,3}[0-9]?(?:-y)?[ab]", got)    # class widened by _
         self.assertIn(rb"x{2,3}[0-9]?(?:-y)?[ab]", got)                # lookbehind removed
         self.assertIn(rb"(?<![a-z])x{2,3}[0-9](?:-y)?[ab]", got)       # ? removed
         self.assertIn(rb"(?<![a-z])x{2,3}[0-9]?(?:-y)[ab]", got)       # ? removed
         self.assertIn(rb"(?<![a-z])x{2,3}[0-9]?(?:-y)?[ab]?", got)     # ? added after a class
+
+    def test_class_widening_skips_bytes_the_class_already_matches(self):
+        widened = {ast.literal_eval(m.replacement) for m in self.muts if m.op == "re-class"}
+        for already_inside in (b"g", b"x"):  # letters are inside [a-z]
+            self.assertNotIn(rb"(?<![a-z%s])x{2,3}[0-9]?(?:-y)?[ab]" % already_inside, widened)
+        self.assertIn(rb"(?<![a-z_])x{2,3}[0-9]?(?:-y)?[ab]", widened)  # _ is not in [a-z]
 
     def test_every_mutant_compiles_and_changes_the_source(self):
         for m in self.muts:

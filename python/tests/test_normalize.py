@@ -241,5 +241,26 @@ class HexPrefixSweep(unittest.TestCase):
                         self.assertNotIn(b"<HEX>", got)
 
 
+class HexRunSweep(unittest.TestCase):
+    """The digit and the letter that make a bare hex run must be inside the run (spec section 4, rule 4).
+
+    A separator byte after a run of only letters, followed by a digit, does not make a hex token, and
+    neither does a separator after a run of only digits followed by a letter.  Swept over every byte
+    that is not a word byte (the word bytes would extend the run).
+    """
+
+    WORD = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
+
+    def test_separator_then_the_missing_kind_does_not_complete_the_run(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                if b in self.WORD:
+                    continue
+                sep = bytes([b])
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(fn(b"abcdefa" + sep + b"1"), b"abcdefa" + sep + b"<NUM>")
+                    self.assertEqual(fn(b"1234567" + sep + b"a"), b"<NUM>" + sep + b"a")
+
+
 if __name__ == "__main__":
     unittest.main()
