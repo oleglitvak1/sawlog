@@ -71,3 +71,16 @@ Mistakes made by the AI drafting model while writing the two checks that came ou
 | Even after that, three PR review rounds found more survivors in the tools: most of the model-name regex untested, "uncommitted" changes untested, edit order and the length guard in the runner untested, a binary file that could stop the check (`break` instead of `continue`), non-UTF-8 files, allow-list matching, a stale equivalent that errors, and `--no-cachex` wrongly listed as equivalent (the usage text in the spec shows it) | PR review, rounds 1 to 3, by mutation | A table test for the regex, a test for each other gap, a usage-text test, and the mutant moved out of the equivalent list |
 
 Lesson: this is entry 3 again, one level up. The checking tools needed the same treatment as the code they check.
+
+## 5. Generated-mutant layer (proposed entry, pending owner approval)
+
+Mistakes made by the AI drafting model while building and first running `python/tests/mutation_generate.py`. The first two were also gaps in the analyzer's tests that the earlier hand-picked mutants had not reached.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The IP port digit class could take `Z`, `x` or byte `0x80` without any test noticing. The earlier IP tests used rows, not a sweep, so only some bytes at some positions were tried | A generated mutant (character class widened by a probe byte) survived, and a differential run against the original showed a real difference | `IpSweep`: every byte at every position of an IP, and around it |
+| A bare hex run needs a digit and a letter inside the run. Nothing tested a separator followed by the missing kind (`abcdefa.1`), so a widened lookahead class survived | Generated mutants with non-word probe bytes | `HexRunSweep` over every non-word byte |
+| The generator skipped a probe byte when it appeared literally in the class text. `-` appears in every range such as `A-Z`, so `-` was never tried | The mutant count rose when the check was replaced by a real membership test (it was meant to fall), which prompted a look | Membership is now tested with the pattern itself |
+| The first full run took over 25 minutes and printed nothing. Mutants that stop a loop advancing never end, and each waited out the 600 s timeout. Worse, on timeout only the suite's own process was killed, so its CLI subprocesses stayed alive, 3 GB each, and kernel memory kills later made some mutants look killed | Running it, and a memory-kill notice from the sandbox | 30 s timeout, progress output, and the suite now runs in its own process group that is killed whole (with a test) |
+
+Lesson: the same as entries 3 and 4. A tool that explores mutants needs its own checks, and a clean-looking result from a run that was starved of memory is not a result.
