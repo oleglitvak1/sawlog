@@ -234,6 +234,114 @@ class Scope(Repo):
         self.assertEqual(self.check(), [])
 
 
+class ChangedFiles(Repo):
+    """How the changed set is built from git: statuses, renames, many files, odd names."""
+
+    def test_a_rename_is_a_delete_plus_an_add_and_the_new_name_is_checked(self):
+        self.git("mv", "README.md", "docs.md")
+        self.write("docs.md", "hello %s\n" % EM)
+        self.commit()
+        self.assertEqual(self.rules(), [("em-dash", "docs.md", 1)])
+
+    def test_a_pure_rename_of_a_file_with_an_em_dash_reports_the_new_name_only(self):
+        self.git("checkout", "-q", "main")
+        self.write("old.md", "dash %s\n" % EM)
+        self.commit("old")
+        self.git("checkout", "-q", "-b", "renamer")
+        self.git("mv", "old.md", "new.md")
+        self.commit()
+        self.assertEqual(self.rules(), [("em-dash", "new.md", 1)])
+
+    def test_several_changed_files_with_different_statuses_are_all_paired_with_their_status(self):
+        self.write("README.md", "hello again\n")              # modified, clean
+        self.write("a.md", "a %s\n" % EM)                      # added
+        self.write("b.md", "fine\n")                           # added, clean
+        self.write("c.md", "c %s\n" % EM)                      # added
+        self.write("placeholder/crate/new.rs", "// n\n")       # a placeholder change
+        self.commit()
+        self.assertEqual(self.rules(), [("em-dash", "a.md", 1), ("em-dash", "c.md", 1),
+                                        ("placeholder", "placeholder/crate/new.rs", 0)])
+
+    def test_unchanged_files_named_like_git_status_letters_are_not_mistaken_for_changed_ones(self):
+        self.git("checkout", "-q", "main")
+        for name in ("A", "M", "D"):
+            self.write(name, "mentions %s\n" % OPUS)
+        self.commit("letters")
+        self.git("checkout", "-q", "-b", "letters")
+        for name in ("one.md", "two.md", "three.md", "four.md"):
+            self.write(name, "fine\n")
+        self.commit()
+        self.assertEqual(self.check(), [])
+
+    def test_a_path_starting_with_d_does_not_make_the_next_file_look_deleted(self):
+        # git lists "Dfirst.md" before "two.md"; a status is the letter before each path, not the path's own first letter
+        self.write("Dfirst.md", "fine\n")
+        self.write("two.md", "bad %s\n" % EM)
+        self.commit()
+        self.assertEqual(self.rules(), [("em-dash", "two.md", 1)])
+
+    def test_a_deleted_file_is_not_reported_even_if_its_old_content_had_an_em_dash(self):
+        self.git("checkout", "-q", "main")
+        self.write("old.md", "dash %s\n" % EM)
+        self.commit("old")
+        self.git("checkout", "-q", "-b", "deleter")
+        self.git("rm", "-q", "old.md")
+        self.commit()
+        self.assertEqual(self.check(), [])
+
+    def test_a_file_deleted_from_git_and_recreated_untracked_is_checked(self):
+        self.git("rm", "-q", "README.md")
+        self.commit()
+        self.write("README.md", "back %s\n" % EM)  # untracked again, new content
+        self.assertEqual(self.rules(), [("em-dash", "README.md", 1)])
+
+    def test_file_names_that_are_not_utf8_are_reported_under_their_surrogate_escaped_name(self):
+        name = b"bad\xff.md"
+        try:
+            with open(os.path.join(os.fsencode(self.dir), name), "wb") as f:
+                f.write(EM.encode() + b"\n")
+        except OSError:
+            self.skipTest("this file system does not take non-UTF-8 names")
+        self.assertEqual(self.rules(), [("em-dash", os.fsdecode(name), 1)])  # untracked
+        self.commit()
+        self.assertEqual(self.rules(), [("em-dash", os.fsdecode(name), 1)])  # committed
+
+
+class GitFailures(Repo):
+    def run_main(self, *argv, repo=None):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = check_rules.main([*argv, "--repo", str(repo or self.dir)])
+        return code, out.getvalue()
+
+    def test_a_base_with_no_common_history_is_a_usage_error_with_the_fallback_message(self):
+        # git merge-base exits 1 without a word on stderr for unrelated histories
+        self.git("checkout", "-q", "--orphan", "other")
+        self.write("o.md", "x\n")
+        self.commit("orphan")
+        self.git("checkout", "-q", "feature")
+        self.assertEqual(self.run_main("other"), (2, "check_rules: git merge-base failed\n"))
+
+
+class RealAllowList(Repo):
+    """The entries of check_rules.ALLOW as they are written, not the ones the tests make up."""
+
+    def test_the_rules_script_and_its_tests_may_name_models(self):
+        self.write("scripts/check_rules.py", "# %s and %s\nnot a setting\n" % (OPUS, MODEL_ID))
+        self.write("scripts/test_check_rules.py", "OPUS = %r\n" % OPUS)
+        self.assertEqual(self.check(), [])
+
+    def test_only_the_whole_setting_is_allowed_in_the_skill(self):
+        self.write(SKILL, 'model: "opus-x"\n')  # not the setting `model: "opus"`
+        self.assertEqual(self.rules(), [("model-name", SKILL, 1)])
+
+    def test_the_skill_may_hold_the_setting_and_nothing_else(self):
+        self.write(SKILL, 'model: "opus"\n')
+        self.assertEqual(self.check(), [])
+        self.write(SKILL, 'model: "opus"\nprose naming %s\n' % OPUS)
+        self.assertEqual(self.rules(), [("model-name", SKILL, 2)])
+
+
 class Cli(Repo):
     def run_main(self, *argv):
         out = io.StringIO()
@@ -254,6 +362,39 @@ class Cli(Repo):
         code, text = self.run_main("no-such-ref")
         self.assertEqual(code, 2)
         self.assertIn("no-such-ref", text)
+
+    def test_the_output_format_is_pinned(self):
+        # path:line: rule: message, then a summary; a rule about a whole file prints no line number
+        self.write("a.md", "x\ny %s\n" % EM)
+        self.write("placeholder/crate/new.rs", "// n\n")
+        self.write("m.txt", "use %s\n" % OPUS)
+        self.commit()
+        code, text = self.run_main("main")
+        self.assertEqual(code, 1)
+        self.assertEqual(text.splitlines(), [
+            "a.md:2: em-dash: em dash (U+2014) in markdown",
+            "m.txt:1: model-name: model name or id %r" % OPUS,
+            "placeholder/crate/new.rs: placeholder: placeholder/ must not be touched",
+            "check_rules: 3 violation(s) against base main",
+        ])
+
+    def test_the_clean_and_error_lines_are_pinned(self):
+        self.assertEqual(self.run_main("main"), (0, "check_rules: OK (base main)\n"))
+        self.assertEqual(self.run_main("no-such-ref"), (
+            2, "check_rules: unknown base ref 'no-such-ref' (fetch it, or pass another base)\n"))
+
+    def test_the_default_base_is_origin_main_and_the_default_repo_is_the_current_directory(self):
+        self.git("update-ref", "refs/remotes/origin/main", "main")
+        self.write("a.md", "x %s\n" % EM)
+        self.commit()
+        old = os.getcwd()
+        os.chdir(self.dir)
+        self.addCleanup(os.chdir, old)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = check_rules.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("against base origin/main", out.getvalue())
 
 
 if __name__ == "__main__":
