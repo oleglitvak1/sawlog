@@ -40,7 +40,7 @@ Lesson: the first review found problems in the rules themselves, and the second 
 
 ## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
 
-Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (an Opus sub-agent, several rounds).
+Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (a second model, several rounds).
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
@@ -58,3 +58,15 @@ Mistakes made by the AI drafting model while building the analyzer. None were in
 A final pass looked for bloat instead of bugs. It removed dead code (an unused constant, a helper only its own test used, unreachable JSON branches) and about 17 tests that the other tests already covered, each removal checked by mutation to lose no detection power.
 
 Lesson: a fuzz or a fixture that has never failed has not been shown to work. Break the thing on purpose and see. Independent review found gaps that the author's own tests missed, each by mutation.
+
+## 4. Mutation catalogue and repo rules check (proposed entry, pending owner approval)
+
+Mistakes made by the AI drafting model while writing the two checks that came out of entry 3. Both were caught by running the checks on themselves.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The first tests for `scripts/check_rules.py` left three deliberate bugs alive: the `placeholder/` test also passed when the prefix lost its slash, diffing against the base tip instead of the merge base went unnoticed, and an ordinary lowercase word that is also a model family name could have been flagged | Mutation check of the new script: 16 mutants, 3 survived | Three tests, with expected values taken from the rule text. All 16 are now killed |
+| The first tests for the mutation runner did not cover an entry whose old and new text are identical, overlapping edits, or a suite that hangs. A fourth survivor was a redundant branch, which was deleted instead of tested | Mutation check of the runner: 11 mutants, 3 survived plus the dead branch | Three tests, dead branch removed. All 11 are now killed |
+| One catalogue entry (`new-reverse-order`) was a syntax error, so a naive runner would have counted it as killed | The runner compiles each mutant before running the suite and reports a broken one as an error | Entry rewritten. The compile check stays |
+
+Lesson: this is entry 3 again, one level up. The checking tools needed the same treatment as the code they check.

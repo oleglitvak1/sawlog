@@ -1,4 +1,6 @@
 """Unit tests for tests/mutation_check.py, on a tiny throwaway project (never the real suite)."""
+import os
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -17,6 +19,8 @@ CALC_TEST = (
 )
 
 
+# Tests of the tooling say nothing about the analyzer, so a mutant copy need not run them.
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 class MutationCheck(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -55,6 +59,28 @@ class MutationCheck(unittest.TestCase):
         self.assertEqual(self.status(rep, "twice"), "error")
         self.assertNotEqual(rep.exit_code(), 0)
 
+    def test_identical_old_and_new_text_is_an_error(self):
+        m = mc.Mutant("same", "pkg/calc.py", "return a + b", "return a + b", "changes nothing")
+        self.assertEqual(self.status(self.run_all([m]), "same"), "error")
+
+    def test_overlapping_edits_are_an_error(self):
+        m = mc.Mutant("overlap", "pkg/calc.py", ("return a + b", "a + b"), ("x", "y"), "overlap")
+        self.assertEqual(self.status(self.run_all([m]), "overlap"), "error")
+
+    def test_a_mutant_that_hangs_the_suite_counts_as_killed(self):
+        (self.root / "tests" / "test_slow.py").write_text(
+            "import time, unittest\n"
+            "from pkg import calc\n\n\n"
+            "class S(unittest.TestCase):\n"
+            "    def test_slow(self):\n"
+            "        if calc.add(1, 1) != 2:\n"
+            "            time.sleep(30)\n")
+        m = mc.Mutant("hang", "pkg/calc.py", "return a + b", "return 3", "hangs the slow test")
+        rep = mc.evaluate(self.root, [m], [], cmd=(sys.executable, "-m", "unittest", "tests.test_slow"),
+                          jobs=1, timeout=2)
+        self.assertEqual(self.status(rep, "hang"), "killed")
+        self.assertIn("timeout", rep.results[0].detail)
+
     def test_mutant_that_does_not_compile_is_an_error_not_a_kill(self):
         m = mc.Mutant("syntax", "pkg/calc.py", "return a + b", "return a +", "broken syntax")
         self.assertEqual(self.status(self.run_all([m]), "syntax"), "error")
@@ -85,6 +111,20 @@ class MutationCheck(unittest.TestCase):
         rep = self.run_all([m])
         self.assertFalse(rep.baseline_ok)
         self.assertNotEqual(rep.exit_code(), 0)
+
+    def test_main_prints_a_report_and_returns_the_exit_code(self):
+        import contextlib
+        import io
+        killed = mc.Mutant("add-minus", "pkg/calc.py", "return a + b", "return a - b", "wrong sign")
+        noop = mc.Mutant("add-swap", "pkg/calc.py", "return a + b", "return b + a", "same result")
+        for mutants, code, words in (([killed], 0, ["KILLED", "OK"]),
+                                     ([killed, noop], 1, ["SURVIVED", "<-- PROBLEM", "FAIL"])):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                got = mc.main(["-j", "2"], root=self.root, mutants=mutants, equivalents=[])
+            self.assertEqual(got, code)
+            for w in words:
+                self.assertIn(w, out.getvalue())
 
     def test_duplicate_ids_are_rejected(self):
         m = mc.Mutant("dup", "pkg/calc.py", "return a + b", "return a - b", "r")

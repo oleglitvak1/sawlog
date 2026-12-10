@@ -7,6 +7,10 @@ The working agreements in `NOTES.md` apply (generated or public data only, no cr
 - The design doc is the spec. Never change it silently. If you find an ambiguity or a mistake, stop and tell the owner.
 - Do not touch `placeholder/`.
 - Test first, in small steps. Show the failing run, then the passing run. Run things and show real output.
+- Expected values in tests come only from the spec text or an independent tool (`wc -c`, a hand calculation), never from the code under test.
+- Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py`: as a mutant (a new test kills it), or as equivalent with a one-line reason. A survivor that is not equivalent is a test gap, so fix it.
+- A fuzz generator is not trusted until a mutation check shows it catches the bug class it exists for.
+- CI runs `python3 -m tests.mutation_check` (from `python/`, replays the catalogue) and `scripts/check_rules.py` (em dashes in changed markdown, model names in files, `placeholder/`). Run both before opening the PR.
 - If the same bug survives two attempts, stop and ask.
 - Record your own mistakes and which check caught them in `docs/errata.md` as a proposed entry.
 
@@ -14,9 +18,9 @@ The working agreements in `NOTES.md` apply (generated or public data only, no cr
 
 When the work for the session is finished and the tests pass, do all of this without waiting to be asked. This standing instruction replaces the older "commit and push only when asked" rule, but only for this process, and only on the session's `claude/...` branch. Never push to `main`, never merge, never force-push.
 
-1. Run the full test suite and show the result.
+1. Run the full test suite and the two checks above, and show the result.
 2. Commit on the session branch and push it.
-3. Open a pull request against `main`. Fill in a summary, how it was tested, and any spec questions or errata proposals.
+3. Open a pull request against `main` (or the branch the owner names, for a stacked PR). Fill in a summary, how it was tested, and any spec questions or errata proposals.
 4. Run the review loop below.
 5. Report to the owner: the PR link, how many review rounds ran, what was fixed, anything the reviewer raised that you chose not to act on and why, and anything that needs an owner decision.
 

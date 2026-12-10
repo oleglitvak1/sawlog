@@ -24,3 +24,44 @@ jobs:
       - name: Unit tests (stdlib only)
         working-directory: python
         run: python -m unittest discover -s tests -t . -v
+
+  rules:
+    # Mechanical repo rules on the changed files (scripts/check_rules.py).
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # the base ref must be available
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Tests of the rules check
+        run: python -m unittest discover -s scripts -v
+      - name: Repo rules on changed files
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.ref }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$PR_BASE" ]; then
+            base="origin/$PR_BASE"
+          elif git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
+            base="$PUSH_BEFORE"   # previous tip of the pushed branch
+          else
+            base="origin/main"    # new branch, or the old tip is gone after a force push
+          fi
+          python scripts/check_rules.py "$base"
+
+  mutation:
+    # Replays python/tests/mutant_catalogue.py: every deliberate bug must fail the suite.
+    # Cheap enough for every pull request; also runs weekly and on demand.
+    if: github.event_name != 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Mutation check
+        working-directory: python
+        run: python -m tests.mutation_check

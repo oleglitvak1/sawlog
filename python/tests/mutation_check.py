@@ -23,6 +23,7 @@ import time
 from dataclasses import dataclass
 from pathlib import Path
 
+IN_MUTATION_RUN = "SAWLOG_IN_MUTATION_RUN"
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent  # the python/ directory
 # -f: stop at the first failure, which is all a kill needs.
 DEFAULT_CMD = (sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-f")
@@ -59,8 +60,6 @@ class Result:
 
     @property
     def ok(self):
-        if self.status == "error":
-            return False
         return self.status == ("survived" if self.equivalent else "killed")
 
 
@@ -104,7 +103,8 @@ def _copy_project(root, dest):
 def _run_suite(workdir, cmd, timeout):
     """Return (passed, note)."""
     env = {k: v for k, v in os.environ.items() if k not in ("SAWLOG_FUZZ_N", "PYTHONPATH")}
-    env["PYTHONDONTWRITEBYTECODE"] = "1"  # fuzz default N applies: the variable is removed above
+    env["PYTHONDONTWRITEBYTECODE"] = "1"
+    env[IN_MUTATION_RUN] = "1"  # lets tests of this tooling skip themselves inside a mutant copy
     try:
         p = subprocess.run(list(cmd), cwd=workdir, env=env, capture_output=True, timeout=timeout)
     except subprocess.TimeoutExpired:
