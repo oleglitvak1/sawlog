@@ -33,8 +33,6 @@ One reusable core engine with three front ends: a command-line tool, a Python pa
 7. Run the agent-mode pilot and write up results.
 8. Review, talk to a few potential users, pick the next area.
 
-Use only generated or public log data. Never commit logs from work or any real system.
-
 ## Status
 
 - Name: **Sawlog** (chosen over Bucksaw, which collides with KoffeinFlummi/bucksaw on GitHub).
@@ -43,11 +41,13 @@ Use only generated or public log data. Never commit logs from work or any real s
 - PyPI: `sawlog` 0.0.1 published (placeholder).
 - Domain: sawlog.org, registered at Cloudflare.
 - `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
-- Build has not started. Next step is item 1 of the plan.
+- Step 1a (Python analyzer, both normalizers, CLI, tests) is built and in review. Next: 1b, the log generator. Process rules for every session are in `CLAUDE.md`.
 
 ## Working agreements
 
+- Use only generated or public log data. Never commit logs from work or any real system.
 - Oleg prefers fewer em dashes in writing.
-- Never paste API tokens or credentials into chat or commit them. Oleg handles all account logins and token steps himself.
-- Commit and push only when asked.
+- Never paste or ask for API tokens or credentials, and never commit them. Oleg handles all account logins and token steps himself.
+- A time measured in a cloud sandbox is a labelled smoke test only, never a published benchmark.
+- Commit and push only when asked, except for the end-of-session process in `CLAUDE.md`.
 - Not legal advice: a trademark search for "Sawlog" has not been done; the earlier check covered GitHub and package names only.
