@@ -213,6 +213,11 @@ class Scope(Repo):
         (self.dir / "ids.txt").write_bytes(b"caf\xe9 " + OPUS.encode() + b"\n")
         self.assertEqual(self.rules(), [("em-dash", "latin.md", 1), ("model-name", "ids.txt", 1)])
 
+    def test_dangling_symlink_and_directory_symlink_are_skipped(self):
+        os.symlink("/nonexistent-target", self.dir / "dangling")
+        os.symlink(".", self.dir / "dirlink")
+        self.assertEqual(self.check(), [])
+
     def test_only_markdown_suffix_counts(self):
         self.write("a.md.bak", "x %s\n" % EM)
         self.write("a.mdx", "x %s\n" % EM)

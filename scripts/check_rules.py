@@ -107,6 +107,8 @@ def check(repo, base):
             found.append(Violation("placeholder", path, 0, "placeholder/ must not be touched"))
         if status == "D":
             continue
+        if not (repo / path).is_file():
+            continue  # dangling symlink, symlink to a directory, nested repo
         data = (repo / path).read_bytes()
         if b"\0" in data:
             continue  # binary
