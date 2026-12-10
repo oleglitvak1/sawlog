@@ -98,42 +98,6 @@
    "scope": "<module>"
   },
   {
-   "id": "gen/bool-drop/scripts/check_rules.py:77/773704bbd0",
-   "reason": "git's stderr is empty on the only failure that reaches this line (merge-base on unrelated histories), so the fallback text is always the message",
-   "file": "scripts/check_rules.py",
-   "line": 77,
-   "operator": "bool-drop",
-   "replacement": "'git %s failed' % args[0]",
-   "replacement_hash": "d012761a029f",
-   "line_text": "raise UsageError(p.stderr.decode(\"utf-8\", \"replace\").strip() or \"git %s failed\" % args[0])",
-   "column": 25,
-   "scope": "_git"
-  },
-  {
-   "id": "gen/const-append/scripts/check_rules.py:77/069864482f",
-   "reason": "git's stderr is empty on the only failure that reaches this line, and empty bytes decode to '' without consulting the codec or the error handler; the fallback text is pinned by its own test",
-   "file": "scripts/check_rules.py",
-   "line": 77,
-   "operator": "const-append",
-   "replacement": "\"utf-8X\"",
-   "replacement_hash": "b9861b55117e",
-   "line_text": "raise UsageError(p.stderr.decode(\"utf-8\", \"replace\").strip() or \"git %s failed\" % args[0])",
-   "column": 41,
-   "scope": "_git"
-  },
-  {
-   "id": "gen/const-append/scripts/check_rules.py:77/f80d7c26b9",
-   "reason": "git's stderr is empty on the only failure that reaches this line, and empty bytes decode to '' without consulting the codec or the error handler; the fallback text is pinned by its own test",
-   "file": "scripts/check_rules.py",
-   "line": 77,
-   "operator": "const-append",
-   "replacement": "\"replaceX\"",
-   "replacement_hash": "ba79900f4704",
-   "line_text": "raise UsageError(p.stderr.decode(\"utf-8\", \"replace\").strip() or \"git %s failed\" % args[0])",
-   "column": 50,
-   "scope": "_git"
-  },
-  {
    "id": "gen/const-trunc/scripts/check_rules.py:77/3d35759279",
    "reason": "the codec name 'utf-' normalizes to the alias 'utf' for UTF-8",
    "file": "scripts/check_rules.py",
@@ -146,32 +110,8 @@
    "scope": "_git"
   },
   {
-   "id": "gen/const-trunc/scripts/check_rules.py:77/fc162eef72",
-   "reason": "git's stderr is empty on the only failure that reaches this line, and empty bytes decode to '' without consulting the codec or the error handler; the fallback text is pinned by its own test",
-   "file": "scripts/check_rules.py",
-   "line": 77,
-   "operator": "const-trunc",
-   "replacement": "\"replac\"",
-   "replacement_hash": "3591710d3e2c",
-   "line_text": "raise UsageError(p.stderr.decode(\"utf-8\", \"replace\").strip() or \"git %s failed\" % args[0])",
-   "column": 50,
-   "scope": "_git"
-  },
-  {
-   "id": "gen/const-append/scripts/check_rules.py:84/5fecdd047d",
-   "reason": "git rev-parse already fails for an unknown ref without these flags, and an abbreviation such as --quie is the same option; the flags only silence its message",
-   "file": "scripts/check_rules.py",
-   "line": 84,
-   "operator": "const-append",
-   "replacement": "\"--verifyX\"",
-   "replacement_hash": "de5e61dd94a4",
-   "line_text": "_git(repo, \"rev-parse\", \"--verify\", \"--quiet\", base + \"^{commit}\")",
-   "column": 32,
-   "scope": "changed_files"
-  },
-  {
    "id": "gen/const-append/scripts/check_rules.py:84/b1d5bd9d96",
-   "reason": "git rev-parse already fails for an unknown ref without these flags, and an abbreviation such as --quie is the same option; the flags only silence its message",
+   "reason": "--quie is an abbreviation of --quiet; --quietX is passed through by git rev-parse as an unknown option. --quiet only changes git's own message, which this script replaces with its own, and no ref, tree, range or odd tag in the probe or the review tells these apart from --quiet",
    "file": "scripts/check_rules.py",
    "line": 84,
    "operator": "const-append",
@@ -183,7 +123,7 @@
   },
   {
    "id": "gen/const-trunc/scripts/check_rules.py:84/884812f7a3",
-   "reason": "git rev-parse already fails for an unknown ref without these flags, and an abbreviation such as --quie is the same option; the flags only silence its message",
+   "reason": "--quie is an abbreviation of --quiet; --quietX is passed through by git rev-parse as an unknown option. --quiet only changes git's own message, which this script replaces with its own, and no ref, tree, range or odd tag in the probe or the review tells these apart from --quiet",
    "file": "scripts/check_rules.py",
    "line": 84,
    "operator": "const-trunc",
@@ -191,18 +131,6 @@
    "replacement_hash": "351918cbe0df",
    "line_text": "_git(repo, \"rev-parse\", \"--verify\", \"--quiet\", base + \"^{commit}\")",
    "column": 44,
-   "scope": "changed_files"
-  },
-  {
-   "id": "gen/const-trunc/scripts/check_rules.py:84/e4e49e9268",
-   "reason": "git rev-parse already fails for an unknown ref without these flags, and an abbreviation such as --quie is the same option; the flags only silence its message",
-   "file": "scripts/check_rules.py",
-   "line": 84,
-   "operator": "const-trunc",
-   "replacement": "\"--verif\"",
-   "replacement_hash": "5fc9eeb3f1b5",
-   "line_text": "_git(repo, \"rev-parse\", \"--verify\", \"--quiet\", base + \"^{commit}\")",
-   "column": 32,
    "scope": "changed_files"
   },
   {
@@ -312,42 +240,6 @@
    "line_text": "out[path.decode(\"utf-8\", \"surrogateescape\")] = \"A\"  # on disk and untracked: also over a \"D\" from the diff",
    "column": 59,
    "scope": "changed_files"
-  },
-  {
-   "id": "gen/const-append/scripts/check_rules.py:108/3666b53bbd",
-   "reason": "a deleted file is not on disk, so the is_file check right below skips it as well",
-   "file": "scripts/check_rules.py",
-   "line": 108,
-   "operator": "const-append",
-   "replacement": "\"DX\"",
-   "replacement_hash": "b5082ec22e6b",
-   "line_text": "if status == \"D\":",
-   "column": 21,
-   "scope": "check"
-  },
-  {
-   "id": "gen/const-trunc/scripts/check_rules.py:108/2e99f9cfea",
-   "reason": "a deleted file is not on disk, so the is_file check right below skips it as well",
-   "file": "scripts/check_rules.py",
-   "line": 108,
-   "operator": "const-trunc",
-   "replacement": "\"\"",
-   "replacement_hash": "dd29ecf524b0",
-   "line_text": "if status == \"D\":",
-   "column": 21,
-   "scope": "check"
-  },
-  {
-   "id": "gen/guard-false/scripts/check_rules.py:108/d0dffc3258",
-   "reason": "a deleted file is not on disk, so the is_file check right below skips it as well",
-   "file": "scripts/check_rules.py",
-   "line": 108,
-   "operator": "guard-false",
-   "replacement": "False",
-   "replacement_hash": "97cdbdc7feff",
-   "line_text": "if status == \"D\":",
-   "column": 11,
-   "scope": "check"
   },
   {
    "id": "gen/const-trunc/scripts/check_rules.py:115/adcdbd7f29",

@@ -1017,6 +1017,36 @@ class Targets(unittest.TestCase):
             bad = subprocess.run(gmc.module_command(["tests.test_where"]), cwd=tmp, capture_output=True)
             self.assertNotEqual(bad.returncode, 0)  # without chdir the module is not found
 
+    def test_main_passes_the_targets_own_settings_to_check(self):
+        from unittest import mock
+        for name in ("oracle", "scripts", "tools"):
+            t = gmc.TARGETS[name]
+            with self.subTest(target=name), mock.patch.object(gmc, "check") as fake:
+                fake.return_value = gmc.Outcome({}, [], "report")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    gmc.main(["--target", name, "--sample", "5"])
+            args, kw = fake.call_args
+            self.assertEqual((args[0], args[1], args[2]), (t.root, t.files, str(t.ledger)))
+            self.assertEqual(args[6], t.timeout)  # positional: root, files, ledger, sample, seed, jobs, timeout
+            self.assertEqual(kw["cmd"], t.cmd())
+            self.assertEqual(kw["memory_limit"], t.memory_limit)
+
+    def test_main_options_override_the_targets_defaults(self):
+        from unittest import mock
+        with mock.patch.object(gmc, "check") as fake:
+            fake.return_value = gmc.Outcome({}, [], "report")
+            with contextlib.redirect_stdout(io.StringIO()):
+                gmc.main(["--target", "scripts", "--ledger", "L.json", "--timeout", "7", "--sample", "5"])
+        args, _ = fake.call_args
+        self.assertEqual((args[2], args[6]), ("L.json", 7))
+
+    def test_rekey_uses_the_selected_targets_ledger(self):
+        from unittest import mock
+        with mock.patch.object(gmc, "rekey", return_value="done") as fake, contextlib.redirect_stdout(io.StringIO()):
+            gmc.main(["--target", "scripts", "--rekey"])
+        self.assertEqual(fake.call_args[0][2], str(gmc.TARGETS["scripts"].ledger))
+        self.assertEqual(fake.call_args[0][1], gmc.TARGETS["scripts"].files)
+
     def test_main_target_option(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):

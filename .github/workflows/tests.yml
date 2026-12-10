@@ -86,7 +86,8 @@ jobs:
   generated-mutation:
     # Generated mutants (python/tests/mutant_generator.py) against the survivor ledger.  Pull requests
     # run a seeded sample of 250 of the 1347 mutants (the seed is the PR number, so a run can be
-    # repeated locally).  Runner time: about 2m40s.  The weekly schedule and manual runs do all of
+    # repeated locally).  Runner time: about 2m40s for the oracle sample (measured before the
+    # scripts sample was added to this job).  The weekly schedule and manual runs do all of
     # them, in four parallel shards (the next job).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest

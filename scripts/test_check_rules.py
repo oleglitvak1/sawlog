@@ -323,6 +323,45 @@ class GitFailures(Repo):
         self.assertEqual(self.run_main("other"), (2, "check_rules: git merge-base failed\n"))
 
 
+class UnusualGitStates(GitFailures):
+    """States found by reviewing the mutation ledger: each one separates a mutant from the original."""
+
+    def test_an_ignored_file_removed_from_the_index_is_not_checked(self):
+        self.git("checkout", "-q", "main")
+        self.write("a.md", "a %s\n" % EM)
+        self.commit("a")
+        self.git("checkout", "-q", "-b", "ignorer")
+        self.git("rm", "-q", "--cached", "a.md")
+        self.write(".gitignore", "a.md\n")  # still on disk, now ignored: it will not be committed
+        self.assertEqual(self.check(), [])
+
+    def test_an_unborn_head_reports_gits_own_error_not_the_fallback(self):
+        self.git("checkout", "-q", "--orphan", "unborn")
+        code, text = self.run_main("main")
+        self.assertEqual(code, 2)
+        self.assertTrue(text.startswith("check_rules: "), text)
+        self.assertIn("HEAD", text)  # git's words, which name HEAD
+        self.assertNotIn("merge-base failed", text)
+
+    def test_a_tree_is_not_a_base(self):
+        code, text = self.run_main("HEAD^{tree}")
+        self.assertEqual((code, text), (2, "check_rules: unknown base ref 'HEAD^{tree}' (fetch it, or pass another base)\n"))
+
+    def test_a_range_is_not_a_base(self):
+        code, text = self.run_main("main..feature")
+        self.assertEqual((code, text), (2, "check_rules: unknown base ref 'main..feature' (fetch it, or pass another base)\n"))
+
+    def test_a_base_whose_name_is_not_utf8_is_still_a_usage_error(self):
+        name = os.fsdecode(b"x\xff")
+        try:
+            self.git("tag", name, "HEAD^{tree}")
+        except (subprocess.CalledProcessError, OSError, UnicodeError):
+            self.skipTest("git or the file system does not take this tag name")
+        code, text = self.run_main(name)
+        self.assertEqual(code, 2)
+        self.assertIn("unknown base ref", text)
+
+
 class RealAllowList(Repo):
     """The entries of check_rules.ALLOW as they are written, not the ones the tests make up."""
 

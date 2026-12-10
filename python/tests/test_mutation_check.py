@@ -106,6 +106,10 @@ class MutationCheck(unittest.TestCase):
         self.assertFalse(default.baseline_ok)  # 1200 MiB does not fit the default 1 GiB
         raised = mc.evaluate(self.root, [m], [], cmd=cmd, jobs=1, timeout=60, memory_limit=3 * 1024 ** 3)
         self.assertTrue(raised.baseline_ok)
+        # the limit reaches each mutant's run too: a mutant that changes nothing the big test sees survives
+        noop = mc.Mutant("noop", "pkg/calc.py", "return a + b", "return b + a", "same result")
+        self.assertEqual(self.status(mc.evaluate(self.root, [noop], [], cmd=cmd, jobs=1, timeout=60,
+                                                 memory_limit=3 * 1024 ** 3), "noop"), "survived")
 
     def test_mutant_that_does_not_compile_is_an_error_not_a_kill(self):
         m = mc.Mutant("syntax", "pkg/calc.py", "return a + b", "return a +", "broken syntax")

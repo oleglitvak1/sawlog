@@ -101,7 +101,7 @@ TARGETS = {
     "tools": Target(REPO_ROOT, ("python/tests/mutation_check.py",),
                     TESTS / "mutation_equivalents_tools.json", 300,
                     module_command(TOOLS_TEST_ORDER, chdir="python"),
-                    4 * 1024 ** 3),  # its tests start runs with up to 3 GiB, which a child cannot exceed
+                    4 * 1024 ** 3),  # its tests start runs with up to 3 GiB; an unprivileged child cannot exceed its parent's limit
 }
 
 
