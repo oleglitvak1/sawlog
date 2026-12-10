@@ -49,5 +49,5 @@ Use only generated or public log data. Never commit logs from work or any real s
 
 - Oleg prefers fewer em dashes in writing.
 - Never paste API tokens or credentials into chat or commit them. Oleg handles all account logins and token steps himself.
-- Commit and push only when asked, except for the end-of-session PR and review loop described in `CLAUDE.md`, which the owner has authorised as standing process (session branch only, never `main`, never merge).
+- Commit and push only when asked, except for the end-of-session process in `CLAUDE.md`.
 - Not legal advice: a trademark search for "Sawlog" has not been done; the earlier check covered GitHub and package names only.

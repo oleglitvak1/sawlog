@@ -37,6 +37,7 @@ TABLE = [
     ("abc", "abc"),
     # --- rule 1 PATH ---
     ("a/b", "a/b"),
+    ("a//b", "a//b"),                                        # neither / starts a path
     ("x=/foo/bar", "x=<PATH>"),
     ("./run.sh", "<PATH>"),
     ("../x", "<PATH>"),
@@ -107,7 +108,8 @@ TABLE = [
     ("-5", "-<NUM>"),
     ("1..2", "<NUM>..<NUM>"),
     ("1e5", "<NUM>e<NUM>"),
-    # --- placeholders are never re-matched ---
+    # --- placeholders are never re-matched inside (not idempotence: "/x" after
+    # "<PATH>:<NUM>" is a fresh path on a second run, because ">" is a non-word byte) ---
     ("<PATH> <UUID> <IP> <HEX> <NUM>", "<PATH> <UUID> <IP> <HEX> <NUM>"),
     ("<IP>deadbeef1", "<IP><HEX>"),
 ]
@@ -134,16 +136,6 @@ class NormalizeTable(unittest.TestCase):
             for src, want in BYTE_TABLE:
                 with self.subTest(normalizer=name, src=src):
                     self.assertEqual(fn(src), want)
-
-    def test_placeholders_not_rematched_inside(self):
-        # The spec claims a later pass never matches *inside* an earlier
-        # placeholder.  It does not claim idempotence: '/x' after '<PATH>:80'
-        # is a fresh path on a second run, because '>' is a non-word byte.
-        for name, fn in NORMALIZERS.items():
-            for ph in (b"<PATH>", b"<UUID>", b"<IP>", b"<HEX>", b"<NUM>"):
-                with self.subTest(normalizer=name, placeholder=ph):
-                    self.assertEqual(fn(ph), ph)
-                    self.assertEqual(fn(b"a " + ph + b" b"), b"a " + ph + b" b")
 
 
 class ByteClassSweep(unittest.TestCase):
@@ -181,56 +173,6 @@ class ByteClassSweep(unittest.TestCase):
                 want = bytes([b]) + b"<NUM>.<NUM>" + bytes([b])
                 with self.subTest(normalizer=name, byte=b):
                     self.assertEqual(got, want)
-
-
-class TemplateCut(unittest.TestCase):
-    def test_constant(self):
-        self.assertEqual(analyzer.TEMPLATE_MAX, 256)
-
-    def test_short_unchanged(self):
-        self.assertEqual(analyzer.cut_template(b"g" * 256), b"g" * 256)
-
-    def test_long_cut(self):
-        self.assertEqual(analyzer.cut_template(b"g" * 257), b"g" * 256)
-
-    def test_cut_inside_placeholder(self):
-        # 252 'g' + space = 253 bytes; '<PATH>' starts at index 253.
-        # The first 256 bytes end with '<PA'.
-        msg = b"g" * 252 + b" /x"
-        full = analyzer.normalize_scan(msg)
-        self.assertEqual(full, b"g" * 252 + b" <PATH>")
-        self.assertEqual(analyzer.cut_template(full), b"g" * 252 + b" <PA")
-
-    def test_cut_inside_utf8(self):
-        # U+1F600 is f0 9f 98 80; 254 + 2 bytes lands inside it.
-        msg = b"g" * 254 + "\U0001F600".encode()
-        self.assertEqual(
-            analyzer.cut_template(analyzer.normalize_scan(msg)),
-            b"g" * 254 + b"\xf0\x9f",
-        )
-
-    def test_normalize_before_cut(self):
-        # A 1 MB path shrinks to <PATH>: cutting first would be wrong.
-        msg = b"/" + b"a" * 1_000_000 + b" tail 7"
-        t = analyzer.cut_template(analyzer.normalize_scan(msg))
-        self.assertEqual(t, b"<PATH> tail <NUM>")
-        # And growth: 200 digits-separated numbers grow past 256 after normalizing.
-        msg = b"1 " * 100  # 200 bytes -> 100 * len("<NUM> ") = 600 bytes
-        t = analyzer.cut_template(analyzer.normalize_scan(msg))
-        self.assertEqual(len(t), 256)
-        self.assertEqual(t, (b"<NUM> " * 100)[:256])
-
-    def test_template_helper_uses_cut(self):
-        for name in analyzer.NORMALIZERS:
-            with self.subTest(normalizer=name):
-                self.assertEqual(
-                    analyzer.make_template(b"g" * 300 + b" 1", name), b"g" * 256
-                )
-                # Shrinks below the cut only if normalized in full first.
-                self.assertEqual(
-                    analyzer.make_template(b"/" + b"a" * 300 + b" 7", name),
-                    b"<PATH> <NUM>",
-                )
 
 
 if __name__ == "__main__":

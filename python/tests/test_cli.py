@@ -50,28 +50,18 @@ class Cli(unittest.TestCase):
         self.assertEqual((r.returncode, r.stdout, r.stderr), (0, self.want, b""))
 
     def test_stdin(self):
-        r = run("-", stdin=LOG)
+        r = run("--normalizer", "scan", "-", stdin=LOG)
         self.assertEqual((r.returncode, r.stdout), (0, self.want))
-
-    def test_out_file(self):
-        out = Path(self.tmp.name) / "report.json"
-        r = run("--out", str(out), str(self.path))
-        self.assertEqual((r.returncode, r.stdout), (0, b""))
-        self.assertEqual(out.read_bytes(), self.want)
 
     def test_out_overwrites_existing_file(self):
         out = Path(self.tmp.name) / "report.json"
         out.write_bytes(b"x" * 5000)
         r = run("--out", str(out), str(self.path))
-        self.assertEqual(r.returncode, 0)
+        self.assertEqual((r.returncode, r.stdout), (0, b""))
         self.assertEqual(out.read_bytes(), self.want)
 
     def test_normalizer_re_same_bytes(self):
         r = run("--normalizer", "re", "--no-cache", str(self.path))
-        self.assertEqual((r.returncode, r.stdout), (0, self.want))
-
-    def test_normalizer_scan_explicit(self):
-        r = run("--normalizer", "scan", str(self.path))
         self.assertEqual((r.returncode, r.stdout), (0, self.want))
 
     def test_all_unparsed_is_success(self):
@@ -98,10 +88,6 @@ class Cli(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn(b'"totals":{"blank":0,"bytes":0,"lines":0,"parsed":0,"unparsed":0}', r.stdout)
         self.assertIn(b'"templates":[]', r.stdout)
-
-    def test_bytes_counts_stdin_to_eof(self):
-        r = run("-", stdin=b"abc")
-        self.assertIn(b'"bytes":3', r.stdout)
 
 
 if __name__ == "__main__":

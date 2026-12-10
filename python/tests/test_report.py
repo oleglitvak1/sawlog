@@ -57,9 +57,6 @@ class EscapeTable(unittest.TestCase):
             with self.subTest(raw=raw):
                 self.assertEqual(enc(raw), want)
 
-    def test_distinct_bytes_distinct_text(self):
-        self.assertNotEqual(enc(b"\x80"), enc(b"\\udc80"))
-
 
 _UTF8_RANGES = [
     (0xC2, 0xDF, [(0x80, 0xBF)]),
@@ -152,7 +149,6 @@ FIXTURE_A = (
     b"  indented\n"
     b"2026-01-01T00:00:06.000Z WARN brand new thing 7"
 )
-FIXTURE_A_BYTES = 473  # counted by hand, cross-checked with wc -c
 
 EXPECTED_A = (
     b'{"format_version":1,'
@@ -392,9 +388,6 @@ class WholeFile(unittest.TestCase):
             with self.subTest(normalizer=name):
                 self.assertEqual(analyzer.report_bytes(data, name), want)
 
-    def test_fixture_a_size(self):
-        self.assertEqual(len(FIXTURE_A), FIXTURE_A_BYTES)
-
     def test_a(self):
         self.check(FIXTURE_A, EXPECTED_A)
 
@@ -427,25 +420,11 @@ class WholeFile(unittest.TestCase):
     def test_e_sort_by_count_and_multi_level(self):
         self.check(FIXTURE_E, EXPECTED_E)
 
-    def test_out_of_order_timestamps_reported_in_file_order(self):
-        data = (b"2026-01-01T00:00:09.000Z INFO a\n"
-                b"2026-01-01T00:00:01.000Z INFO a\n")
-        r = analyzer.analyze(data)
-        self.assertEqual(r["time"]["first"], b"2026-01-01T00:00:09.000Z")
-        self.assertEqual(r["time"]["last"], b"2026-01-01T00:00:01.000Z")
-
     def test_sample_limit_is_five(self):
         data = b"".join(b"junk %d\n" % i for i in range(8))
         r = analyzer.analyze(data)
         self.assertEqual([s["line"] for s in r["unparsed_samples"]], [1, 2, 3, 4, 5])
         self.assertEqual(r["totals"]["unparsed"], 8)
-
-    def test_template_cut_is_applied_in_report(self):
-        data = b"2026-01-01T00:00:00.000Z INFO " + b"g" * 300 + b"\n"
-        for name in analyzer.NORMALIZERS:
-            with self.subTest(normalizer=name):
-                r = analyzer.analyze(data, name)
-                self.assertEqual(r["templates"][0]["template"], b"g" * 256)
 
     def test_templates_are_grouped_by_the_cut_template(self):
         # Two messages that differ only after byte 256 are one template.

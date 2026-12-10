@@ -33,7 +33,7 @@ IS_WORD = _table(_LETTERS + _DIGITS + b"_")
 IS_PATH = _table(_LETTERS + _DIGITS + b"_.-/+@%~")
 IS_HEXLETTER = _table(b"abcdefABCDEF")
 
-SLASH, DOT, DASH, COLON, ZERO, LT = 0x2F, 0x2E, 0x2D, 0x3A, 0x30, 0x3C
+SLASH, DOT, DASH, COLON, ZERO = 0x2F, 0x2E, 0x2D, 0x3A, 0x30
 
 
 def _start_ok(s, i):
@@ -282,11 +282,6 @@ def cut_template(normalized):
 NORMALIZERS = {"scan": normalize_scan, "re": normalize_re}
 
 
-def make_template(msg, normalizer="scan"):
-    """Normalize in full first, then cut (section 10)."""
-    return cut_template(NORMALIZERS[normalizer](msg))
-
-
 # ---------------------------------------------------------------------------
 # Input model and line grammar (sections 2 and 3)
 # ---------------------------------------------------------------------------
@@ -310,7 +305,6 @@ def split_lines(data):
 LEVELS = (b"TRACE", b"DEBUG", b"INFO", b"WARN", b"ERROR", b"FATAL")
 _TS_SHAPE = b"dddd-dd-ddTdd:dd:dd.dddZ"  # 'd' = ASCII digit, anything else literal
 _TS_LEN = len(_TS_SHAPE)  # 24
-assert _TS_LEN == 24
 
 
 def _ts_ok(line):
@@ -405,7 +399,9 @@ def analyze(data, normalizer="scan"):
 
 # ---------------------------------------------------------------------------
 # Canonical JSON with the exact text-encoding rules of section 5.
-# Written by hand: serde_json and json.dumps defaults are not the contract.
+# Written by hand so the contract is in one place and a Rust writer can copy it:
+# the string rules equal json.dumps(ensure_ascii=True), but key order, separators
+# and bytes input are ours, and serde_json defaults differ.
 # ---------------------------------------------------------------------------
 
 _SIMPLE_ESCAPES = {0x22: '\\"', 0x5C: "\\\\", 0x08: "\\b", 0x0C: "\\f", 0x0A: "\\n", 0x0D: "\\r", 0x09: "\\t"}
@@ -437,17 +433,13 @@ def encode_text(raw):
 def _dump(v, out):
     if v is None:
         out.append("null")
-    elif v is True:
-        out.append("true")
-    elif v is False:
-        out.append("false")
     elif isinstance(v, int):
         out.append(str(v))
     elif isinstance(v, bytes):
         out.append(encode_text(v))
     elif isinstance(v, str):
         out.append(encode_text(v.encode("utf-8")))
-    elif isinstance(v, (list, tuple)):
+    elif isinstance(v, list):
         out.append("[")
         for i, x in enumerate(v):
             if i:

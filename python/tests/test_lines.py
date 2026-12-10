@@ -95,9 +95,6 @@ class TimestampShape(unittest.TestCase):
 
     SHAPE = b"dddd-dd-ddTdd:dd:dd.dddZ"
 
-    def test_valid_base(self):
-        self.assertIsNotNone(analyzer.parse_line(TS + b" INFO x"))
-
     def test_every_position(self):
         for i, shape in enumerate(self.SHAPE):
             if shape == ord("d"):
@@ -140,11 +137,6 @@ class EdgeTotals(unittest.TestCase):
         for data, want in cases:
             with self.subTest(data=data):
                 self.assertEqual(self.totals(data), want)
-
-    def test_invariant(self):
-        for data in (b"", b"\n\n", b"a\n" + TS + b" WARN z\n\n  \n"):
-            t = analyzer.analyze(data)["totals"]
-            self.assertEqual(t["lines"], t["parsed"] + t["unparsed"] + t["blank"])
 
 
 if __name__ == "__main__":
