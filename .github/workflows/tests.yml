@@ -2,10 +2,14 @@ name: tests
 
 on:
   push:
+    branches: [main]   # other branches are covered by their pull request
   pull_request:
   schedule:
     - cron: "17 4 * * 1"   # Mondays 04:17 UTC: the deep fuzz run
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   python:

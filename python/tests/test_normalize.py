@@ -70,6 +70,17 @@ TABLE = [
         "3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6bc",
         "<HEX>-<NUM>b<NUM>d-<NUM>e<NUM>f-<NUM>a<NUM>-<HEX>",
     ),
+    # near-miss UUIDs: one bad byte in each group, a bad separator, and 4 groups
+    ("gaaaaaaa-1111-2222-3333-444444444444", "gaaaaaaa-<NUM>-<NUM>-<NUM>-<NUM>"),
+    ("aaaaaaaa-g111-2222-3333-444444444444", "aaaaaaaa-g<NUM>-<NUM>-<NUM>-<NUM>"),
+    ("aaaaaaaa-1111-g222-3333-444444444444", "aaaaaaaa-<NUM>-g<NUM>-<NUM>-<NUM>"),
+    ("aaaaaaaa-1111-2222-g333-444444444444", "aaaaaaaa-<NUM>-<NUM>-g<NUM>-<NUM>"),
+    ("aaaaaaaa-1111-2222-3333-g44444444444", "aaaaaaaa-<NUM>-<NUM>-<NUM>-g<NUM>"),
+    ("aaaaaaaa-1111-2222-3333-44444444444Z", "aaaaaaaa-<NUM>-<NUM>-<NUM>-<NUM>Z"),
+    ("aaaaaaaa_1111-2222-3333-444444444444", "aaaaaaaa_<NUM>-<NUM>-<NUM>-<NUM>"),
+    ("aaaaaaaa-1111-2222-3333_444444444444", "aaaaaaaa-<NUM>-<NUM>-<NUM>_<NUM>"),
+    ("deadbeef-1234-5678-123456789abc", "deadbeef-<NUM>-<NUM>-<HEX>"),
+    ("a1b2c3dx", "a<NUM>b<NUM>c<NUM>dx"),      # x is not a hex digit outside the 0x prefix
     # --- rule 3 IP ---
     ("1.2.3.4", "<IP>"),
     ("1.2.3.4.5", "<IP>.<NUM>"),
