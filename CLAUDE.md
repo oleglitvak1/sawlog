@@ -3,7 +3,7 @@
 Read `NOTES.md` first, then the spec for the step you are on (`docs/step1-oracle-design.md` for step 1). Read `docs/errata.md` so you do not repeat a recorded mistake.
 
 ## Ground rules
-The working agreements in `NOTES.md` apply (generated or public data only, no credentials, benchmarks from the owner's Mac, few em dashes). In addition:
+The working agreements and the proof method in `NOTES.md` apply. In addition:
 - The design doc is the spec. Never change it silently. If you find an ambiguity or a mistake, stop and tell the owner.
 - Do not touch `placeholder/`.
 - Test first, in small steps. Show the failing run, then the passing run. Run things and show real output.

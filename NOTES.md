@@ -48,6 +48,7 @@ Use only generated or public log data. Never commit logs from work or any real s
 ## Working agreements
 
 - Oleg prefers fewer em dashes in writing.
-- Never paste API tokens or credentials into chat or commit them. Oleg handles all account logins and token steps himself.
+- Never paste or ask for API tokens or credentials, and never commit them. Oleg handles all account logins and token steps himself.
+- A time measured in a cloud sandbox is a labelled smoke test only, never a published benchmark.
 - Commit and push only when asked, except for the end-of-session process in `CLAUDE.md`.
 - Not legal advice: a trademark search for "Sawlog" has not been done; the earlier check covered GitHub and package names only.
