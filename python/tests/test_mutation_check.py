@@ -58,6 +58,14 @@ class MutationCheck(unittest.TestCase):
         self.assertEqual(self.status(rep, "gone"), "error")
         self.assertEqual(self.status(rep, "twice"), "error")
         self.assertNotEqual(rep.exit_code(), 0)
+        # the same holds for an equivalent entry that has gone stale
+        rep = self.run_all(equivalents=[missing])
+        self.assertEqual(self.status(rep, "gone"), "error")
+        self.assertNotEqual(rep.exit_code(), 0)
+
+    def test_adjacent_edits_are_not_overlapping(self):
+        m = mc.Mutant("adj", "pkg/calc.py", ("def add(a, b):", "\n    return a + b"), ("def add(a, b):  # x", "\n    return a - b"), "touching edits")
+        self.assertEqual(self.status(self.run_all([m]), "adj"), "killed")
 
     def test_identical_old_and_new_text_is_an_error(self):
         m = mc.Mutant("same", "pkg/calc.py", "return a + b", "return a + b", "changes nothing")

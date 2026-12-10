@@ -201,7 +201,31 @@ class Scope(Repo):
 
     def test_binary_file_is_skipped(self):
         (self.dir / "blob.bin").write_bytes(OPUS.encode() + b"\x00\x01\xff")
-        self.commit()
+        self.assertEqual(self.check(), [])
+
+    def test_a_binary_file_does_not_stop_the_check_of_later_files(self):
+        (self.dir / "a.bin").write_bytes(b"\x00\x01")
+        self.write("z.md", "bad %s\n" % EM)  # sorts after a.bin
+        self.assertEqual(self.rules(), [("em-dash", "z.md", 1)])
+
+    def test_a_file_that_is_not_utf8_is_still_checked(self):
+        (self.dir / "latin.md").write_bytes(b"caf\xe9 " + EM.encode() + b"\n")
+        (self.dir / "ids.txt").write_bytes(b"caf\xe9 " + OPUS.encode() + b"\n")
+        self.assertEqual(self.rules(), [("em-dash", "latin.md", 1), ("model-name", "ids.txt", 1)])
+
+    def test_only_markdown_suffix_counts(self):
+        self.write("a.md.bak", "x %s\n" % EM)
+        self.write("a.mdx", "x %s\n" % EM)
+        self.assertEqual(self.check(), [])
+
+    def test_allow_list_matches_the_exact_path_and_the_setting_only(self):
+        self.write("docs/scripts/check_rules.py", "# %s\n" % OPUS)  # path merely ends with an allowed path
+        self.write(SKILL, 'ok `model: "opus"`\nuse %s here\n' % ("claude-" + "opus-5-5"))
+        self.assertEqual(self.rules(), [("model-name", SKILL, 2),
+                                        ("model-name", "docs/scripts/check_rules.py", 1)])
+
+    def test_words_that_merely_start_with_a_model_name_are_not_settings(self):
+        self.write("a.md", "model: opuses and modelopus\n")
         self.assertEqual(self.check(), [])
 
 
