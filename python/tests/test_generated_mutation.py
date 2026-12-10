@@ -86,7 +86,7 @@ def is_x(c):
 
 
 if __name__ == "__main__":
-    print(small(1) or 7)
+    print(small(1) or 7, b"zz" in b"zzy")
 '''
 
 CALC_TEST = '''import unittest
@@ -234,9 +234,34 @@ class GeneratorTests(unittest.TestCase):
         self.assertNotIn("    return c in b'xXxx'", probes)
         self.assertIn("    return c in b'xXxg'", probes)
 
+    def test_non_ascii_source_is_edited_at_the_right_place(self):
+        src = 'x = "\u00e9\u00e9"; y = 5\n'  # two 2-byte characters before the 5
+        got = {mc.apply_edits(src, m) for m in mg.generate_source(F, src) if m.operator == "int+1"}
+        self.assertEqual(got, {'x = "\u00e9\u00e9"; y = 6\n'})
+
+    def test_two_mutants_with_the_same_line_operator_and_text_get_different_ids(self):
+        got = [m for m in mg.generate_source(F, "x = 1 + 1\n") if m.operator == "int+1"]
+        self.assertEqual(len(got), 2)
+        self.assertEqual(got[0].new == got[1].new, False)  # different places
+        self.assertEqual(len({m.id for m in got}), 2)
+        self.assertEqual({m.id for m in got},
+                         {mg.mutant_id(F, 1, "int+1", "2", 0), mg.mutant_id(F, 1, "int+1", "2", 1)})
+
+    def test_different_replacements_on_one_line_both_have_ordinal_zero(self):
+        got = {m.id for m in mg.generate_source(F, "x = 1 + 2\n") if m.operator == "int+1"}
+        self.assertEqual(got, {mg.mutant_id(F, 1, "int+1", "2", 0), mg.mutant_id(F, 1, "int+1", "3", 0)})
+
+    def test_id_is_the_hash_of_file_line_operator_and_replacement(self):
+        m = next(m for m in self.muts if m.operator == "int+1" and m.line == line_of("LIMIT = 3"))
+        self.assertEqual(m.id, mg.mutant_id(F, m.line, "int+1", "4", 0))
+
+    def test_mutants_come_sorted_by_line_then_id(self):
+        keys = [(m.line, m.id) for m in self.muts]
+        self.assertEqual(keys, sorted(keys))
+
     def test_the_main_guard_is_never_mutated(self):
         n = line_of('if __name__ == "__main__":')
-        self.assertEqual([m for m in self.muts if m.line in (n, n + 1)], [])
+        self.assertEqual([m for m in self.muts if m.line in (n, n + 1)], [])  # incl. the bytes in the body
 
     def test_boundary_helper_return_forced_and_negated(self):
         n = line_of("return i >= len(s)")
@@ -405,6 +430,21 @@ class Helpers(unittest.TestCase):
         self.assertEqual(c.out, [])
         c.add("op", 4, 5, "2")
         self.assertEqual(c.out, [("op", 4, 5, "2")])
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class PatternTokens(unittest.TestCase):
+    def test_hex_escape_is_one_atom_and_a_leading_bracket_is_literal(self):
+        self.assertEqual(mg._tokenize_pattern(r"a\x41?b"),
+                         [("atom", 0, 1, None), ("atom", 1, 5, None), ("quant", 5, 6, "?"), ("atom", 6, 7, None)])
+        self.assertEqual(mg._tokenize_pattern("a[]x]?b"),
+                         [("atom", 0, 1, None), ("class", 1, 5, None), ("quant", 5, 6, "?"), ("atom", 6, 7, None)])
+        self.assertEqual(mg._tokenize_pattern("a[^]x]b")[1], ("class", 1, 6, None))
+
+    def test_possessive_and_lazy_suffixes_belong_to_the_quantifier(self):
+        self.assertEqual(mg._tokenize_pattern("ab*+c")[2], ("quant", 2, 4, "*+"))
+        self.assertEqual(mg._tokenize_pattern("ab*?c")[2], ("quant", 2, 4, "*?"))
+        self.assertEqual(mg._tokenize_pattern("ab{2}+c")[2], ("quant", 2, 6, "{2}+"))
 
 
 @unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
@@ -582,6 +622,10 @@ class EndToEnd(unittest.TestCase):
         ok = gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60)
         self.assertEqual(ok.problems, [])
         self.assertEqual(ok.exit_code(), 0)
+        # a sample with the full ledger: entries outside the sample still exist and are not judged
+        part = gmc.check(self.root, [F], ledger, 12, 5, jobs=4, timeout=60)
+        self.assertEqual(part.problems, [])
+        self.assertEqual(len(part.results), 12)
         killed = next(i for i, r in self.first.results.items() if r.status == "killed")
         stale = Path(self.tmp.name) / "stale.json"
         stale.write_text(json.dumps({"version": 1, "equivalents": entries + [{"id": killed, "reason": "wrong"}]}))

@@ -15,4 +15,4 @@ python3 -m tests.make_corpus                    # regenerate tests/corpus/*.log
 
 Not built yet: the report cache (`--no-cache` is accepted and does nothing) and the generator (`loggen.py`, step 1b).
 
-Generated mutants: `tests/mutant_generator.py` makes them, `tests/generated_mutation_check.py` runs them and enforces the ledger `tests/mutation_equivalents.json` (every survivor must be listed with a reason, and every entry must still survive). Entry ids hash the replacement text produced by `ast.unparse`, so run the check on Python 3.13, as CI does. A new reviewer idea becomes a generator operator, not a one-off mutant.
+Generated mutants: `tests/mutant_generator.py` makes them, `tests/generated_mutation_check.py` runs them and enforces the ledger `tests/mutation_equivalents.json` (every survivor must be listed with a reason, and every entry must still survive). Entry ids hash the replacement text produced by `ast.unparse`, so run the check on Python 3.13, as CI does.

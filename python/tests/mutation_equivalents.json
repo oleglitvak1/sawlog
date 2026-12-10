@@ -735,7 +735,7 @@
    "line": 253,
    "operator": "re-opt-add",
    "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z0-9_]))?(?",
-   "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run"
+   "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match"
   },
   {
    "id": "gen/re-quant+1/sawlog_ref/analyzer.py:253/949c28b618",
