@@ -566,6 +566,187 @@ class Selection(unittest.TestCase):
 
 
 @unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class Rekey(unittest.TestCase):
+    """`--rekey`: carry ledger reasons over when code moved, never invent one."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = make_project(tmp.name)
+        self.ledger = Path(tmp.name) / "ledger.json"
+
+    def write(self, entries):
+        self.ledger.write_text(json.dumps({"version": 1, "equivalents": entries}))
+
+    def entries(self):
+        return {e["id"]: e for e in gmc.load_ledger(self.ledger).values()}
+
+    def mutant(self, operator, text, text_in_replacement=None):
+        return next(m for m in mg.generate(self.root, [F]) if m.operator == operator and m.source_line == text
+                    and (text_in_replacement is None or m.replacement == text_in_replacement))
+
+    def test_mutants_know_their_replacement_and_source_line(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.assertEqual((m.replacement, m.source_line, m.line), ("4", "LIMIT = 3", line_of("LIMIT = 3")))
+
+    def test_backfill_adds_the_source_line_to_entries_that_still_exist(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.write([{"id": m.id, "reason": "r"}])
+        out = gmc.rekey(self.root, [F], self.ledger)
+        e = self.entries()[m.id]
+        self.assertEqual((e["line_text"], e["file"], e["line"], e["operator"], e["replacement"]),
+                         ("LIMIT = 3", F, m.line, "int+1", "4"))
+        self.assertEqual(e["reason"], "r")
+        self.assertIn("1 entries", out)
+        self.assertIn("rekeyed 0 ", out)  # nothing moved: no entry is counted as carried over
+
+    def test_moved_code_keeps_its_reason_under_a_new_id(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.write([{"id": m.id, "reason": "the reason"}])
+        gmc.rekey(self.root, [F], self.ledger)  # backfill
+        (self.root / F).write_text("# a new first line\n" + CALC)
+        moved = self.mutant("int+1", "LIMIT = 3")
+        self.assertNotEqual(moved.id, m.id)
+        out = gmc.rekey(self.root, [F], self.ledger)
+        got = self.entries()
+        self.assertEqual(list(got), [moved.id])
+        self.assertEqual((got[moved.id]["reason"], got[moved.id]["line"]), ("the reason", moved.line))
+        self.assertIn("rekeyed 1", out)
+
+    def test_entry_without_a_line_text_cannot_be_rekeyed_and_is_left_alone(self):
+        self.write([{"id": "gen/int+1/pkg/calc.py:99/0000000000", "reason": "old"}])
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(list(self.entries()), ["gen/int+1/pkg/calc.py:99/0000000000"])
+        self.assertIn("unmatched 1", out)
+
+    def test_an_entry_that_still_exists_stays_when_an_identical_line_is_added_below(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.write([{"id": m.id, "reason": "r"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text(CALC.replace("LIMIT = 3", "LIMIT = 3\nLIMIT = 3"))
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(list(self.entries()), [m.id])
+        self.assertIn("rekeyed 0 ", out)
+
+    def test_the_written_ledger_is_ordered_by_file_then_line(self):
+        a, b = sorted((m for m in mg.generate(self.root, [F]) if m.operator == "int+1"), key=lambda m: m.line)[:2]
+        self.write([{"id": b.id, "reason": "second"}, {"id": a.id, "reason": "first"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        data = json.loads(self.ledger.read_text())["equivalents"]
+        self.assertEqual([e["reason"] for e in data], ["first", "second"])
+
+    def test_changed_line_text_is_not_matched(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.write([{"id": m.id, "reason": "r"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text(CALC.replace("LIMIT = 3", "LIMIT = 30"))
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(list(self.entries()), [m.id])  # untouched: now stale, to be triaged by a person
+        self.assertIn("unmatched 1", out)
+
+    def test_two_candidates_for_one_entry_are_ambiguous_and_left_alone(self):
+        m = self.mutant("int+1", "LIMIT = 3")
+        self.write([{"id": m.id, "reason": "r"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# shifted\n" + CALC.replace("LIMIT = 3", "LIMIT = 3\nLIMIT = 3"))
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(list(self.entries()), [m.id])
+        self.assertIn("ambiguous 1", out)
+
+    def test_identical_lines_with_equal_numbers_of_entries_and_candidates_are_paired_in_line_order(self):
+        twice = CALC.replace("LIMIT = 3", "LIMIT = 3\nLIMIT = 3")
+        (self.root / F).write_text(twice)
+        first, second = sorted((m for m in mg.generate(self.root, [F]) if m.operator == "int+1" and m.source_line == "LIMIT = 3"),
+                               key=lambda m: m.line)
+        self.write([{"id": first.id, "reason": "first"}, {"id": second.id, "reason": "second"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# shifted\n" + twice)
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertIn("rekeyed 2", out)
+        self.assertIn("2 by line order", out)
+        moved = sorted((m for m in mg.generate(self.root, [F]) if m.operator == "int+1" and m.source_line == "LIMIT = 3"),
+                       key=lambda m: m.line)
+        got = self.entries()
+        self.assertEqual((got[moved[0].id]["reason"], got[moved[1].id]["reason"]), ("first", "second"))
+
+    def test_a_new_id_equal_to_another_moving_entrys_old_id_loses_no_entry(self):
+        # x = 1 and y = 1 both make `2`; shifting by one line gives x the id y had.
+        (self.root / F).write_text("x = 1\ny = 1\n")
+        ms = {m.source_line: m for m in mg.generate(self.root, [F]) if m.operator == "int+1"}
+        self.write([{"id": ms["x = 1"].id, "reason": "about x"}, {"id": ms["y = 1"].id, "reason": "about y"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# shifted\nx = 1\ny = 1\n")
+        gmc.rekey(self.root, [F], self.ledger)
+        now = {m.source_line: m for m in mg.generate(self.root, [F]) if m.operator == "int+1"}
+        self.assertEqual(now["x = 1"].id, ms["y = 1"].id)  # the collision this test is about
+        got = self.entries()
+        self.assertEqual({got[now[k].id]["reason"] for k in now}, {"about x", "about y"})
+        self.assertEqual(got[now["x = 1"].id]["reason"], "about x")
+
+    def test_an_entry_whose_id_still_exists_but_whose_code_changed_is_reported_not_trusted(self):
+        (self.root / F).write_text("a = 1\n")
+        m = next(m for m in mg.generate(self.root, [F]) if m.operator == "int+1")
+        self.write([{"id": m.id, "reason": "about a = 1"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        # same file, line, operator, replacement and ordinal, so the same id, but other code
+        (self.root / F).write_text("z = 1 + 0\n")
+        same = [x for x in mg.generate(self.root, [F]) if x.id == m.id]
+        self.assertEqual(len(same), 1)
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertIn("unmatched 1", out)  # kept as it is, but not counted as carried over
+        self.assertEqual(list(self.entries()), [m.id])
+
+    def test_an_entry_never_matches_a_mutant_that_already_has_an_entry(self):
+        a, b = [self.mutant("int+1", "LIMIT = 3"), self.mutant("int-1", "LIMIT = 3")]
+        self.write([{"id": a.id, "reason": "ra"}, {"id": b.id, "reason": "rb"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# x\n" + CALC)
+        gmc.rekey(self.root, [F], self.ledger)
+        got = {e["operator"]: e["reason"] for e in self.entries().values()}
+        self.assertEqual(got, {"int+1": "ra", "int-1": "rb"})
+
+    def test_identical_mutations_at_different_columns_of_a_line_keep_their_own_reasons(self):
+        (self.root / F).write_text("x = 1 + 1\n")
+        first, second = sorted((m for m in mg.generate(self.root, [F]) if m.operator == "int+1"), key=lambda m: m.column)
+        self.assertEqual((first.column, second.column), (4, 8))
+        self.write([{"id": first.id, "reason": "first"}, {"id": second.id, "reason": "second"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# shifted\nx = 1 + 1\n")
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertIn("rekeyed 2", out)
+        moved = sorted((m for m in mg.generate(self.root, [F]) if m.operator == "int+1"), key=lambda m: m.column)
+        got = self.entries()
+        self.assertEqual((got[moved[0].id]["reason"], got[moved[1].id]["reason"]), ("first", "second"))
+
+    def test_long_replacements_that_differ_only_after_80_characters_are_told_apart(self):
+        src = 'import re\n_R = re.compile(rb"%s[0-9][a-z]")\n' % ("a" * 90)
+        (self.root / F).write_text(src)
+        want = [m for m in mg.generate(self.root, [F]) if m.operator == "re-class-probe"]
+        a, b = (next(m for m in want if tail in m.replacement) for tail in ("[0-9.][a-z]", "[0-9][a-z.]"))
+        self.assertEqual(a.replacement[:80], b.replacement[:80])
+        self.write([{"id": a.id, "reason": "A"}, {"id": b.id, "reason": "B"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("# shifted\n" + src)
+        gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(sorted(e["reason"] for e in self.entries().values()), ["A", "B"])
+        moved = {m.replacement: m.id for m in mg.generate(self.root, [F])}
+        self.assertEqual({e["reason"]: e["id"] for e in self.entries().values()},
+                         {"A": moved[a.replacement], "B": moved[b.replacement]})
+
+    def test_main_rekey_prints_a_summary(self):
+        out = io.StringIO()
+        self.write([])
+        with contextlib.redirect_stdout(out):
+            code = gmc.main(["--rekey", "--ledger", str(self.ledger)], root=self.root, files=[F])
+        self.assertEqual(code, 0)
+        self.assertIn("rekey:", out.getvalue())
+
+    def test_ratchet_message_for_a_missing_entry_points_to_rekey(self):
+        problems = gmc.ratchet({"a"}, {}, {"gone": {"id": "gone", "reason": "r"}})
+        self.assertIn("--rekey", problems[0])
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 class SuiteCommand(unittest.TestCase):
     def test_fast_modules_first_fuzz_last_and_no_module_dropped(self):
         with tempfile.TemporaryDirectory() as tmp:

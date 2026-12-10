@@ -50,6 +50,9 @@ _HUMAN_KEYWORDS = ("help", "description")
 class GeneratedMutant(Mutant):
     operator: str = ""
     line: int = 0
+    replacement: str = ""   # the new text (the id hashes it)
+    source_line: str = ""   # the original line, stripped (what --rekey matches on)
+    column: int = 0         # where the edit starts in its line (a moved line keeps its columns)
 
 
 def mutant_id(file, line, operator, replacement, ordinal=0):
@@ -525,7 +528,8 @@ def generate_source(file, text):
         out.append(GeneratedMutant(
             id=mutant_id(file, line, operator, replacement, ordinal), file=file, old=old, new=new,
             reason="%s at %s:%d -> %s" % (operator, file, line, replacement[:60].replace("\n", " ")),
-            operator=operator, line=line))
+            operator=operator, line=line, replacement=replacement,
+            source_line=c.src.lines[line - 1].strip(), column=start - c.src.starts[line - 1]))
     out.sort(key=lambda m: (m.line, m.id))
     return out
 

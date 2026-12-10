@@ -14,11 +14,13 @@ With --sample only the sampled mutants run, so only they can survive or be kille
 "no longer exists" is still checked against the full set.  A survivor that is a real
 gap is never added to the ledger: write the test (or sweep) that kills the class.
 
-Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  Extra
-fields (file, line, operator, replacement) are for the human reader; only `id` and
-`reason` are read.
+Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  The check reads
+only `id` and `reason`.  The other fields (file, line, operator, replacement, replacement_hash,
+line_text, column) are written by `--rekey`, which uses them to carry a reason to the same mutant
+when a code change moved its line (ids contain the line number).
 """
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -95,10 +97,87 @@ def ratchet(universe, results, ledger):
                             "or triage it as equivalent with a reason)" % mid)
     for mid in sorted(ledger):
         if mid not in universe:
-            problems.append("stale ledger entry: %s no longer exists (the code changed; re-triage)" % mid)
+            problems.append("stale ledger entry: %s no longer exists (the code changed: run --rekey to carry "
+                            "reasons over to moved mutants, then re-triage what is left)" % mid)
         elif mid in results and results[mid].status == "killed":
             problems.append("stale ledger entry: %s no longer survives (a test kills it now; delete the entry)" % mid)
     return problems
+
+
+def _digest(text):
+    return hashlib.sha1(text.encode("utf-8", "surrogateescape")).hexdigest()[:12]
+
+
+def _fields_of(m):
+    return (m.file, m.operator, _digest(m.replacement), m.source_line, m.column)
+
+
+def rekey(root, files, ledger_path):
+    """Carry ledger reasons over to mutants whose line numbers moved.  Returns a summary text.
+
+    An entry without descriptive fields whose id still exists gets them filled in (file, line,
+    operator, replacement, replacement_hash, line_text, column).  Then entries and mutants are
+    grouped by (file, operator, replacement hash, source line, column), which a pure insertion of
+    lines elsewhere does not change.  A group with as many entries as mutants is paired in line
+    order (an insertion keeps the order of identical-looking lines).  Otherwise a single stale
+    entry with a single free mutant is paired.  Anything else is left as it is.  A reason is
+    never invented.
+    """
+    ledger_path = Path(ledger_path)
+    ledger = load_ledger(ledger_path)
+    mutants = mutant_generator.generate(root, files)
+    by_id = {m.id: m for m in mutants}
+    fields = ("file", "operator", "replacement_hash", "line_text", "column")
+    entries = {}
+    for mid, e in ledger.items():
+        e = dict(e)
+        m = by_id.get(mid)
+        if m is not None and not all(f in e for f in fields):
+            e.update(file=m.file, line=m.line, operator=m.operator, replacement=m.replacement[:80],
+                     replacement_hash=_digest(m.replacement), line_text=m.source_line, column=m.column)
+        entries[mid] = e
+
+    def group(items, get):
+        out = {}
+        for item in items:
+            out.setdefault(get(item), []).append(item)
+        return out
+
+    ent_groups = group([e for e in entries.values() if all(f in e for f in fields)],
+                       lambda e: tuple(e[f] for f in fields))
+    mut_groups = group(mutants, _fields_of)
+    moves = []
+    by_order = ambiguous = 0
+    for k, es in ent_groups.items():
+        ms = sorted(mut_groups.get(k, []), key=lambda m: m.line)
+        es = sorted(es, key=lambda e: e["line"])
+        if len(es) == len(ms):
+            pairs = list(zip(es, ms, strict=True))
+        else:
+            stale = [e for e in es if e["id"] not in by_id]
+            free = [m for m in ms if m.id not in entries]
+            if len(stale) == 1 and len(free) == 1:
+                pairs = [(stale[0], free[0])]
+            else:
+                ambiguous += len(stale) if free else 0
+                continue
+        moved = [(e, m) for e, m in pairs if e["id"] != m.id]
+        moves += moved
+        if len(es) > 1:
+            by_order += len(moved)
+    # apply every move at once: a new id may equal the old id of an entry that moves too
+    for e, _ in moves:
+        entries.pop(e["id"])
+    for e, m in moves:
+        e.update(id=m.id, line=m.line)
+        entries[m.id] = e
+    rekeyed = len(moves)
+    unmatched = sum(1 for mid, e in entries.items()
+                    if mid not in by_id or any(e.get(f) != v for f, v in zip(fields, _fields_of(by_id[mid]), strict=True)))
+    ordered = sorted(entries.values(), key=lambda e: (e.get("file", ""), e.get("line", 0), e["id"]))
+    ledger_path.write_text(json.dumps({"version": 1, "equivalents": ordered}, indent=1) + "\n", encoding="utf-8")
+    return "rekey: %d entries, rekeyed %d (%d by line order), ambiguous %d, unmatched %d (unmatched and ambiguous " \
+           "entries are left as they are: triage them by hand)" % (len(entries), rekeyed, by_order, ambiguous, unmatched - ambiguous)
 
 
 @dataclass
@@ -168,9 +247,14 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     ap.add_argument("-k", metavar="SUBSTRING", help="only mutants whose id contains this text")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per suite run")
     ap.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="the equivalents ledger (JSON)")
+    ap.add_argument("--rekey", action="store_true",
+                    help="after a code change moved lines: carry ledger reasons over to the moved mutants")
     ap.add_argument("--list", action="store_true", help="only count the generated mutants per operator")
     args = ap.parse_args(argv)
     root = root or mc.DEFAULT_ROOT
+    if args.rekey:
+        print(rekey(root, files, args.ledger))
+        return 0
     if args.list:
         ops = {}
         for m in mutant_generator.generate(root, files):
