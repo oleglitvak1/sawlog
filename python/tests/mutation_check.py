@@ -133,7 +133,7 @@ def _evaluate_one(root, mutant, equivalent, cmd, timeout):
     return Result(mutant.id, equivalent, status, note, time.monotonic() - t0)
 
 
-def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600):
+def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600, progress=None):
     """Run the baseline, then every mutant and equivalent in parallel."""
     root = Path(root)
     ids = [m.id for m in list(mutants) + list(equivalents)]
@@ -148,6 +148,9 @@ def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600
     tasks = [(m, False) for m in mutants] + [(m, True) for m in equivalents]
     with cf.ThreadPoolExecutor(max_workers=jobs or os.cpu_count() or 2) as pool:
         futures = [pool.submit(_evaluate_one, root, m, eq, cmd, timeout) for m, eq in tasks]
+        for done, _ in enumerate(cf.as_completed(futures), 1):
+            if progress:
+                progress(done, len(futures))
         return Report([f.result() for f in futures])
 
 
