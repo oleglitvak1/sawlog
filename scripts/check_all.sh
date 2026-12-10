@@ -57,4 +57,7 @@ step "mutation catalogue"
 step "generated mutants (a sample, as on pull requests; run the full check when code or tests changed)"
 (cd python && python3 -m tests.generated_mutation_check --sample 250 --seed "${PR_NUMBER:-1}")
 
+step "generated mutants of scripts/check_rules.py (a sample)"
+(cd python && python3 -m tests.generated_mutation_check --target scripts --sample 80 --seed "${PR_NUMBER:-1}")
+
 echo; echo "check_all: OK"
