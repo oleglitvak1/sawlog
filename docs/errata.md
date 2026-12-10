@@ -38,7 +38,7 @@ A second read-only review of the revised doc found no problem in the normalizati
 
 Lesson: the first review found problems in the rules themselves, and the second found them in the surrounding machinery. Both times the findings were cheap to confirm by running a few lines of code, which is why the doc now says what to run.
 
-## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
+## 3. Step 1a, the Python analyzer and its tests (approved by the owner)
 
 Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (an Opus sub-agent, several rounds).
 
