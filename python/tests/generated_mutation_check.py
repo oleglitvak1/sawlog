@@ -14,11 +14,13 @@ With --sample only the sampled mutants run, so only they can survive or be kille
 "no longer exists" is still checked against the full set.  A survivor that is a real
 gap is never added to the ledger: write the test (or sweep) that kills the class.
 
-Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  Extra
-fields (file, line, operator, replacement) are for the human reader; only `id` and
-`reason` are read.
+Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  The check reads
+only `id` and `reason`.  The other fields (file, line, operator, replacement, replacement_hash,
+line_text, column) are written by `--rekey`, which uses them to carry a reason to the same mutant
+when a code change moved its line (ids contain the line number).
 """
 import argparse
+import hashlib
 import json
 import random
 import sys
@@ -80,10 +82,17 @@ def select(mutants, sample, seed):
     return sorted(random.Random(seed).sample(pool, sample), key=lambda m: (m.file, m.line, m.id))
 
 
-def ratchet(universe, results, ledger):
+def _recorded(entry):
+    """The code an entry recorded under its id: line text, column and (if known) the scope."""
+    return tuple(entry[f] for f in ("line_text", "column", "scope") if f in entry)
+
+
+def ratchet(universe, results, ledger, texts=None):
     """Problems (a list of text lines) between the run's results and the ledger.
 
     universe: ids of every generated mutant.  results: {id: Result} of those that ran.
+    texts: {id: (source line, column, scope)} of every generated mutant; an entry that recorded its
+    line text and column must still find the same code under its id.
     """
     problems = []
     for mid in sorted(results):
@@ -95,10 +104,111 @@ def ratchet(universe, results, ledger):
                             "or triage it as equivalent with a reason)" % mid)
     for mid in sorted(ledger):
         if mid not in universe:
-            problems.append("stale ledger entry: %s no longer exists (the code changed; re-triage)" % mid)
+            problems.append("stale ledger entry: %s no longer exists (the code changed: run --rekey to carry "
+                            "reasons over to moved mutants, then re-triage what is left)" % mid)
+        elif texts and "line_text" in ledger[mid] and "column" in ledger[mid] \
+                and _recorded(ledger[mid]) != (texts.get(mid) or ())[:len(_recorded(ledger[mid]))]:
+            problems.append("stale ledger entry: %s has other code under its id now (the code under this id changed: "
+                            "re-triage, or run --rekey if lines only moved)" % mid)
         elif mid in results and results[mid].status == "killed":
             problems.append("stale ledger entry: %s no longer survives (a test kills it now; delete the entry)" % mid)
     return problems
+
+
+def _digest(text):
+    return hashlib.sha1(text.encode("utf-8", "surrogateescape")).hexdigest()[:12]
+
+
+def _fields_of(m):
+    return (m.file, m.operator, _digest(m.replacement), m.source_line, m.column, m.scope)
+
+
+_FIELDS = ("file", "operator", "replacement_hash", "line_text", "column", "scope")
+
+
+def rekey(root, files, ledger_path):
+    """Carry ledger reasons over to mutants whose line numbers moved.  Returns a summary text.
+
+    The aim is that a reason never ends up on other code, so it is conservative.  An entry that
+    lacks descriptive fields but whose id exists gets them filled in.  Entries and mutants are
+    then grouped by (file, operator, replacement hash, source line, column, enclosing function or
+    class), which an insertion of lines elsewhere does not change.  A group with as many entries
+    as mutants is paired in line order, but only if the entries share one reason (identical-looking
+    lines with different reasons could be swapped).  Otherwise one stale entry and one free mutant
+    are paired.  A move onto the id of an entry that is not moving is refused.  Everything else is
+    left as it is and counted as ambiguous or unmatched.  A reason is never invented.
+    """
+    ledger_path = Path(ledger_path)
+    ledger = load_ledger(ledger_path)
+    mutants = mutant_generator.generate(root, files)
+    by_id = {m.id: m for m in mutants}
+    entries = {}
+    for mid, e in ledger.items():
+        e = dict(e)
+        m = by_id.get(mid)
+        if m is not None and not all(f in e for f in _FIELDS):
+            e.update(file=m.file, line=m.line, operator=m.operator, replacement=m.replacement[:80],
+                     replacement_hash=_digest(m.replacement), line_text=m.source_line, column=m.column,
+                     scope=m.scope)
+        entries[mid] = e
+
+    def group(items, get):
+        out = {}
+        for item in items:
+            out.setdefault(get(item), []).append(item)
+        return out
+
+    ent_groups = group([e for e in entries.values() if all(f in e for f in _FIELDS)],
+                       lambda e: tuple(e[f] for f in _FIELDS))
+    mut_groups = group(mutants, _fields_of)
+    moves = []  # (entry, mutant, paired by line order)
+    ambiguous = set()  # ids of entries left alone because the match was not unique
+    for k, es in ent_groups.items():
+        ms = sorted(mut_groups.get(k, []), key=lambda m: m.line)
+        es = sorted(es, key=lambda e: e.get("line", 0))
+        if len(es) == len(ms):
+            pairs = [(e, m, len(es) > 1) for e, m in zip(es, ms, strict=True) if e["id"] != m.id]
+            if len(es) > 1 and len({e["reason"] for e in es}) > 1:
+                ambiguous.update(e["id"] for e, _, _ in pairs)  # identical-looking lines, different reasons: could swap
+                continue
+        else:
+            stale = [e for e in es if e["id"] not in by_id]
+            free = [m for m in ms if m.id not in entries]
+            if len(stale) == 1 and len(free) == 1:
+                pairs = [(stale[0], free[0], False)]
+            else:
+                if free:
+                    ambiguous.update(e["id"] for e in stale)
+                continue
+        moves += pairs
+    # A new id may equal the old id of an entry that moves too (fine: all moves apply at once) or of
+    # one that does not (refused: it would overwrite that entry).  A refused entry does not move, so
+    # that can refuse further moves: repeat until nothing changes.
+    refused = set()  # ids of entries whose move was refused
+    while True:
+        moving = {e["id"] for e, _, _ in moves}
+        bad = [mv for mv in moves if mv[1].id in entries and mv[1].id not in moving]
+        if not bad:
+            break
+        refused.update(e["id"] for e, _, _ in bad)
+        moves = [mv for mv in moves if mv not in bad]
+    for e, _, _ in moves:
+        entries.pop(e["id"])
+    for e, m, _ in moves:
+        e.update(id=m.id, line=m.line)
+        entries[m.id] = e
+    unmatched = sum(1 for mid, e in entries.items()
+                    if (mid not in by_id or tuple(e.get(f) for f in _FIELDS) != _entry_key(by_id[mid]))
+                    and mid not in ambiguous and mid not in refused)
+    ordered = sorted(entries.values(), key=lambda e: (e.get("file", ""), e.get("line", 0), e["id"]))
+    ledger_path.write_text(json.dumps({"version": 1, "equivalents": ordered}, indent=1) + "\n", encoding="utf-8")
+    return "rekey: %d entries, rekeyed %d (%d by line order), ambiguous %d, unmatched %d, refused %d (the others " \
+           "are left as they are: triage them by hand)" % (len(entries), len(moves), sum(1 for mv in moves if mv[2]),
+                                                              len(ambiguous), unmatched, len(refused))
+
+
+def _entry_key(m):
+    return _fields_of(m)
 
 
 @dataclass
@@ -126,7 +236,7 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
         text = mc.format_report(report)
         return Outcome({}, [text], text, False, len(universe), len(ledger))
     results = {r.id: r for r in report.results}
-    problems = ratchet(universe, results, ledger)
+    problems = ratchet(universe, results, ledger, {m.id: (m.source_line, m.column, m.scope) for m in everything})
     by_id = {m.id: m for m in chosen}
     survivors = [r for r in report.results if r.status == "survived"]
     killed = sum(r.status == "killed" for r in report.results)
@@ -168,9 +278,14 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     ap.add_argument("-k", metavar="SUBSTRING", help="only mutants whose id contains this text")
     ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per suite run")
     ap.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="the equivalents ledger (JSON)")
+    ap.add_argument("--rekey", action="store_true",
+                    help="after a code change moved lines: carry ledger reasons over to the moved mutants")
     ap.add_argument("--list", action="store_true", help="only count the generated mutants per operator")
     args = ap.parse_args(argv)
     root = root or mc.DEFAULT_ROOT
+    if args.rekey:
+        print(rekey(root, files, args.ledger))
+        return 0
     if args.list:
         ops = {}
         for m in mutant_generator.generate(root, files):

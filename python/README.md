@@ -9,6 +9,7 @@ SAWLOG_FUZZ_N=200000 python3 -m unittest tests.test_fuzz # deep fuzz (default 20
 python3 -m tests.mutation_check               # replay tests/mutant_catalogue.py; every mutant must fail the suite
 python3 -m tests.generated_mutation_check     # generated mutants vs the ledger tests/mutation_equivalents.json (1347 mutants, about 9 min on 4 cores in a cloud sandbox; weekly in CI)
 python3 -m tests.generated_mutation_check --sample 250 --seed N  # quick run (the pull request check uses the PR number as N)
+python3 -m tests.generated_mutation_check --rekey  # after a code change moved lines: carry ledger reasons to the moved mutants (never invents one)
 python3 -m tests.generated_mutation_check --list   # mutants per operator, nothing is run
 python3 -m tests.make_corpus                    # regenerate tests/corpus/*.log
 ```
