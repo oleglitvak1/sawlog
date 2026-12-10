@@ -38,7 +38,7 @@ A second read-only review of the revised doc found no problem in the normalizati
 
 Lesson: the first review found problems in the rules themselves, and the second found them in the surrounding machinery. Both times the findings were cheap to confirm by running a few lines of code, which is why the doc now says what to run.
 
-## 3. Step 1a, the Python analyzer and its tests (proposed entry, pending owner approval)
+## 3. Step 1a, the Python analyzer and its tests (approved by the owner)
 
 Mistakes made by the AI drafting model while building the analyzer. None were in the spec. The first three were caught by running the tests, the rest by the independent review of the pull request (a second model, several rounds).
 
@@ -59,7 +59,7 @@ A final pass looked for bloat instead of bugs. It removed dead code (an unused c
 
 Lesson: a fuzz or a fixture that has never failed has not been shown to work. Break the thing on purpose and see. Independent review found gaps that the author's own tests missed, each by mutation.
 
-## 4. Mutation catalogue and repo rules check (proposed entry, pending owner approval)
+## 4. Mutation catalogue and repo rules check (approved by the owner)
 
 Mistakes made by the AI drafting model while writing the two checks that came out of entry 3. The first three rows were caught by running the checks on themselves, the last by the PR review (rounds 1 to 3).
 
