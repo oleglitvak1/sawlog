@@ -8,6 +8,7 @@ The working agreements and the proof method in `NOTES.md` apply. In addition:
 - Do not touch `placeholder/`.
 - No model names or model ids in committed files. The one allowed setting is listed in `scripts/check_rules.py`.
 - Test first, in small steps. Show the failing run, then the passing run. Run things and show real output.
+- Run `ruff check python scripts` before committing (config in `ruff.toml`; CI runs the same check).
 - Expected values in tests come only from the spec text or an independent tool (`wc -c`, a hand calculation), never from the code under test.
 - Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py` (it replays mutants of `sawlog_ref`): as a mutant (a new test kills it), or as equivalent with a one-line reason. The tools themselves (`scripts/`, `python/tests/mutation_check.py`) are not replayable that way: mutate them by hand and keep the tests that kill the mutants. A survivor that is not equivalent is a test gap, so fix it.
 - A fuzz generator is not trusted until a mutation check shows it catches the bug class it exists for.

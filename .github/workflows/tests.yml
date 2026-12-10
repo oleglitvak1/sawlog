@@ -56,6 +56,19 @@ jobs:
           fi
           python scripts/check_rules.py "$base"
 
+  lint:
+    # Static checks with ruff (config in ruff.toml). Fast; runs on every event.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install ruff
+        run: pip install "ruff==0.16.9"
+      - name: Ruff
+        run: ruff check python scripts
+
   mutation:
     # Replays python/tests/mutant_catalogue.py: every deliberate bug must fail the suite.
     # Cheap enough for every pull request; also runs weekly and on demand.

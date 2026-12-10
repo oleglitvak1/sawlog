@@ -47,7 +47,7 @@ class Mutant:
         new = (self.new,) if isinstance(self.new, str) else tuple(self.new)
         if len(old) != len(new):
             raise ValueError("%s: old and new differ in length" % self.id)
-        return list(zip(old, new))
+        return list(zip(old, new, strict=True))
 
 
 @dataclass
@@ -85,7 +85,7 @@ def apply_edits(source, mutant):
         at = source.index(old)
         spans.append((at, at + len(old), new))
     spans.sort()
-    for (_, end, _), (start, _, _) in zip(spans, spans[1:]):
+    for (_, end, _), (start, _, _) in zip(spans, spans[1:], strict=False):
         if start < end:
             raise ValueError("edits overlap")
     out, pos = [], 0

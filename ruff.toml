@@ -1,0 +1,9 @@
+# Lint config for the Python code (python/ and scripts/). Run: ruff check python scripts
+target-version = "py310"   # the spec targets Python 3.10 or newer
+extend-exclude = ["placeholder"]   # never lint or touch placeholder/
+
+[lint]
+# pyflakes (F), pycodestyle errors and warnings (E, W), bugbear (B), import order (I).
+select = ["E", "F", "W", "B", "I"]
+# Long lines are allowed: test tables and literal fixtures are wide on purpose.
+ignore = ["E501"]
