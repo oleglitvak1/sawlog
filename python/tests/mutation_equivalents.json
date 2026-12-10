@@ -10,7 +10,8 @@
    "reason": "256 entries are enough for every byte; one more slot is never read",
    "replacement_hash": "c439c60b7bf0",
    "line_text": "t = [False] * 256",
-   "column": 18
+   "column": 18,
+   "scope": "_table"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/23a65e6e7a",
@@ -21,7 +22,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "404f583734ea",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/2ccbb644a8",
@@ -32,7 +34,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "2abb5c807dd4",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/545ad16ea5",
@@ -43,7 +46,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "5965bbf665e8",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/8096213c7d",
@@ -54,7 +58,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "dafe688e5986",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/8745b5f801",
@@ -65,7 +70,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "c661eac8f149",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/9681d384c1",
@@ -76,7 +82,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "4200b3dc1846",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/9ca6982db1",
@@ -87,7 +94,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "0c63cd9d1848",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/9ea72106ee",
@@ -98,7 +106,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "7e3be46b9e56",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/d760ad5c10",
@@ -109,7 +118,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "01309a373a87",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/bytes-probe/sawlog_ref/analyzer.py:34/e047228849",
@@ -120,7 +130,8 @@
    "reason": "IS_HEXLETTER is only asked about bytes of a run that IS_HEX already accepted, so extra non-hex members are never looked up",
    "replacement_hash": "339a41af9325",
    "line_text": "IS_HEXLETTER = _table(b\"abcdefABCDEF\")",
-   "column": 22
+   "column": 22,
+   "scope": "<module>"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:41/df0f44d894",
@@ -131,7 +142,8 @@
    "reason": "i is never negative, so i <= 0 is i == 0",
    "replacement_hash": "8a681a2f041f",
    "line_text": "return i == 0 or not IS_WORD[s[i - 1]]",
-   "column": 13
+   "column": 13,
+   "scope": "_start_ok"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:46/c205432bcd",
@@ -142,7 +154,8 @@
    "reason": "i never exceeds len(s) in a boundary check, so == is >=",
    "replacement_hash": "6947818ac409",
    "line_text": "return i >= len(s) or not IS_WORD[s[i]]",
-   "column": 13
+   "column": 13,
+   "scope": "_end_ok"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:60/6e70efffaf",
@@ -153,7 +166,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while i < n:",
-   "column": 12
+   "column": 12,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/bool-drop/sawlog_ref/analyzer.py:62/3e87180b31",
@@ -164,7 +178,8 @@
    "reason": "only a cheap pre-filter: the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "8b1ff993be07",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 11
+   "column": 11,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:62/0437449df2",
@@ -175,7 +190,8 @@
    "reason": "only a cheap pre-filter on c, or i is never negative; the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 28
+   "column": 28,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:62/2cc1869719",
@@ -186,7 +202,8 @@
    "reason": "only a cheap pre-filter on c, or i is never negative; the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 28
+   "column": 28,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:62/440381350c",
@@ -197,7 +214,8 @@
    "reason": "only a cheap pre-filter on c, or i is never negative; the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 14
+   "column": 14,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:62/60e9a9f713",
@@ -208,7 +226,8 @@
    "reason": "only a cheap pre-filter on c, or i is never negative; the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 63
+   "column": 63,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:62/9d783fb7f8",
@@ -219,7 +238,8 @@
    "reason": "only a cheap pre-filter on c, or i is never negative; the branch below picks j from the exact prefix (/, ./ or ../) and leaves j = 0 for any other byte",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if (c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or s[i - 1] != SLASH):",
-   "column": 14
+   "column": 14,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:63/df8b0bc17e",
@@ -230,7 +250,8 @@
    "reason": "c is only SLASH or DOT here and DOT is below SLASH, so >= SLASH is == SLASH",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if c == SLASH:",
-   "column": 17
+   "column": 17,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:73/267b56ee85",
@@ -241,7 +262,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while k < n and IS_PATH[s[k]]:",
-   "column": 24
+   "column": 24,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:75/64f28920fc",
@@ -252,7 +274,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if k > j:",
-   "column": 21
+   "column": 21,
+   "scope": "_pass_path"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:108/46f35df548",
@@ -263,7 +286,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while i < n:",
-   "column": 12
+   "column": 12,
+   "scope": "_pass_uuid"
   },
   {
    "id": "gen/bool-drop/sawlog_ref/analyzer.py:109/a70bab69cf",
@@ -274,7 +298,8 @@
    "reason": "_uuid_at checks that the first byte is a hex digit itself",
    "replacement_hash": "048685abb13b",
    "line_text": "if IS_HEX[s[i]] and _start_ok(s, i) and _uuid_at(s, i):",
-   "column": 11
+   "column": 11,
+   "scope": "_pass_uuid"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:121/792cdc3656",
@@ -285,7 +310,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while k < n and IS_DIGIT[s[k]]:",
-   "column": 12
+   "column": 12,
+   "scope": "_digit_run"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:131/ee11031d15",
@@ -296,7 +322,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "6947818ac409",
    "line_text": "if p >= len(s) or s[p] != DOT:",
-   "column": 17
+   "column": 17,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:132/70764dd183",
@@ -307,7 +334,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "da4b9237bacc",
    "line_text": "return -1",
-   "column": 24
+   "column": 24,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:132/c7cd315680",
@@ -318,7 +346,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "b6589fc6ab0d",
    "line_text": "return -1",
-   "column": 24
+   "column": 24,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:138/0cb871aa0e",
@@ -329,7 +358,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "da4b9237bacc",
    "line_text": "return -1",
-   "column": 20
+   "column": 20,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:138/cd1760e9cc",
@@ -340,7 +370,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "b6589fc6ab0d",
    "line_text": "return -1",
-   "column": 20
+   "column": 20,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:142/1301124462",
@@ -351,7 +382,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if p < len(s) and s[p] == COLON:",
-   "column": 9
+   "column": 9,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:146/76477b7038",
@@ -362,7 +394,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "da4b9237bacc",
    "line_text": "return p if _end_ok(s, p) else -1",
-   "column": 36
+   "column": 36,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:146/64fb7707e8",
@@ -373,7 +406,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "b6589fc6ab0d",
    "line_text": "return p if _end_ok(s, p) else -1",
-   "column": 36
+   "column": 36,
+   "scope": "_ip_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:153/3cbff91d4c",
@@ -384,7 +418,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while i < n:",
-   "column": 12
+   "column": 12,
+   "scope": "_pass_ip"
   },
   {
    "id": "gen/bool-drop/sawlog_ref/analyzer.py:154/b7f578bde2",
@@ -395,7 +430,8 @@
    "reason": "_ip_end requires 1 to 3 digits in its first group, so a non-digit start returns -1 itself",
    "replacement_hash": "a5174fbabb59",
    "line_text": "if IS_DIGIT[s[i]] and _start_ok(s, i):",
-   "column": 11
+   "column": 11,
+   "scope": "_pass_ip"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:156/754549d319",
@@ -406,7 +442,8 @@
    "reason": "e is -1 (no match) or at least 7 (an IP is at least 1.1.1.1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if e > 0:",
-   "column": 17
+   "column": 17,
+   "scope": "_pass_ip"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:156/1ad968f4eb",
@@ -417,7 +454,8 @@
    "reason": "e is -1 (no match) or at least 7 (an IP is at least 1.1.1.1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "356a192b7913",
    "line_text": "if e > 0:",
-   "column": 19
+   "column": 19,
+   "scope": "_pass_ip"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:156/57e004126c",
@@ -428,7 +466,8 @@
    "reason": "e is -1 (no match) or at least 7 (an IP is at least 1.1.1.1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "7984b0a0e139",
    "line_text": "if e > 0:",
-   "column": 19
+   "column": 19,
+   "scope": "_pass_ip"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:169/3a09c1200a",
@@ -439,7 +478,8 @@
    "reason": "only reached for a hex digit, and 0 is the only one at or below 0x30; or i + 1 never exceeds n",
    "replacement_hash": "d066fc085455",
    "line_text": "if s[i] == ZERO and i + 1 < n and s[i + 1] in b\"xX\":",
-   "column": 30
+   "column": 30,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:169/8baa5385b3",
@@ -450,7 +490,8 @@
    "reason": "only reached for a hex digit, and 0 is the only one at or below 0x30; or i + 1 never exceeds n",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if s[i] == ZERO and i + 1 < n and s[i + 1] in b\"xX\":",
-   "column": 12
+   "column": 12,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:169/31bce83afc",
@@ -461,7 +502,8 @@
    "reason": "a hex literal needs a digit at i + 2, so when i + 2 == n the bare-run branch below gives the same answer",
    "replacement_hash": "da4b9237bacc",
    "line_text": "if s[i] == ZERO and i + 1 < n and s[i + 1] in b\"xX\":",
-   "column": 28
+   "column": 28,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:171/4bdcaae6f7",
@@ -472,7 +514,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while k < n and IS_HEX[s[k]]:",
-   "column": 16
+   "column": 16,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:173/22d24d5be8",
@@ -483,7 +526,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if k > i + 2 and _end_ok(s, k):",
-   "column": 13
+   "column": 13,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:177/a2bdb75e4b",
@@ -494,7 +538,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while k < n and IS_HEX[s[k]]:",
-   "column": 12
+   "column": 12,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:185/5237fd4e3c",
@@ -505,7 +550,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "da4b9237bacc",
    "line_text": "return -1",
-   "column": 12
+   "column": 12,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:185/9652736f36",
@@ -516,7 +562,8 @@
    "reason": "callers test `e > 0`, so any non-positive value means no match",
    "replacement_hash": "b6589fc6ab0d",
    "line_text": "return -1",
-   "column": 12
+   "column": 12,
+   "scope": "_hex_end"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:192/672446c9c4",
@@ -527,7 +574,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while i < n:",
-   "column": 12
+   "column": 12,
+   "scope": "_pass_hex"
   },
   {
    "id": "gen/bool-drop/sawlog_ref/analyzer.py:193/95bf02b908",
@@ -538,7 +586,8 @@
    "reason": "_hex_end needs a 0 or a run of 7 or more hex digits, so a non-hex start returns -1 itself",
    "replacement_hash": "a5174fbabb59",
    "line_text": "if IS_HEX[s[i]] and _start_ok(s, i):",
-   "column": 11
+   "column": 11,
+   "scope": "_pass_hex"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:195/75177e717e",
@@ -549,7 +598,8 @@
    "reason": "e is -1 (no match) or at least 3 (0x1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if e > 0:",
-   "column": 17
+   "column": 17,
+   "scope": "_pass_hex"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:195/98aa8d5f90",
@@ -560,7 +610,8 @@
    "reason": "e is -1 (no match) or at least 3 (0x1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "356a192b7913",
    "line_text": "if e > 0:",
-   "column": 19
+   "column": 19,
+   "scope": "_pass_hex"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:195/28ce20e30b",
@@ -571,7 +622,8 @@
    "reason": "e is -1 (no match) or at least 3 (0x1), so > 0, >= 0, > 1 and > -1 split them the same way",
    "replacement_hash": "7984b0a0e139",
    "line_text": "if e > 0:",
-   "column": 19
+   "column": 19,
+   "scope": "_pass_hex"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:208/9006697f16",
@@ -582,7 +634,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "while i < n:",
-   "column": 12
+   "column": 12,
+   "scope": "_pass_num"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:211/3dfe82bbda",
@@ -593,7 +646,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if k < n and s[k] == DOT:",
-   "column": 17
+   "column": 17,
+   "scope": "_pass_num"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:213/004bb0b136",
@@ -604,7 +658,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if k2 > k + 1:",
-   "column": 22
+   "column": 22,
+   "scope": "_pass_num"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:240/2813c816c9",
@@ -615,7 +670,8 @@
    "reason": "the alternation still matches the same prefixes (an optional dot in one branch is covered by the other branches)",
    "replacement_hash": "4c43c98235f4",
    "line_text": "rb\"(?<![\" + _W + rb\"/])(?:\\.\\./|\\./|/)[A-Za-z0-9_.\\-/+@%~]+\"",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:240/6c7913bccb",
@@ -626,7 +682,8 @@
    "reason": "the alternation still matches the same prefixes (an optional dot in one branch is covered by the other branches)",
    "replacement_hash": "ca689e398d53",
    "line_text": "rb\"(?<![\" + _W + rb\"/])(?:\\.\\./|\\./|/)[A-Za-z0-9_.\\-/+@%~]+\"",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:240/bcba08d670",
@@ -637,7 +694,8 @@
    "reason": "the alternation still matches the same prefixes (an optional dot in one branch is covered by the other branches)",
    "replacement_hash": "3bce0538141d",
    "line_text": "rb\"(?<![\" + _W + rb\"/])(?:\\.\\./|\\./|/)[A-Za-z0-9_.\\-/+@%~]+\"",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/0c003fcbda",
@@ -648,7 +706,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "0cfad6436852",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/0c4f625bed",
@@ -659,7 +718,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "95e16b61f9aa",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/14ef7c1f14",
@@ -670,7 +730,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "36d182d312e3",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/15403ea49c",
@@ -681,7 +742,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "fc7247645d3e",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/1831d67fcc",
@@ -692,7 +754,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "0671f95eeea0",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/19c98f041e",
@@ -703,7 +766,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "2a0b2ee3d798",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/19fa4008da",
@@ -714,7 +778,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "5231a3604e8c",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/29d4f7e47d",
@@ -725,7 +790,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "f660ece9101f",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/315f35280e",
@@ -736,7 +802,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "3e27aea21b01",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/3ee7d6ee27",
@@ -747,7 +814,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "91c7276fa8ac",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/48482fd096",
@@ -758,7 +826,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "35064a439aaf",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/4b6818bb9b",
@@ -769,7 +838,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "f69aa76b3270",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/52c0ca9f36",
@@ -780,7 +850,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "8c50fe01c0ff",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/5b8c72c95e",
@@ -791,7 +862,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "b59ea6b6100a",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/6399491c31",
@@ -802,7 +874,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "75ffc8aa2a5f",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/6f260e1287",
@@ -813,7 +886,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "a897ef7606d0",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/71b7797fe4",
@@ -824,7 +898,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "0e4d2ecaec46",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/724d94b59d",
@@ -835,7 +910,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "247e654334d7",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/8644eb1957",
@@ -846,7 +922,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "66c3cc700e8a",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/881c907579",
@@ -857,7 +934,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "38d01afe42ba",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/9efdc76c86",
@@ -868,7 +946,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "ea001f49887f",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/ac48b8355c",
@@ -879,7 +958,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "696fbc647390",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/b0e762495b",
@@ -890,7 +970,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "9e2bd04f7925",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/b1d624764d",
@@ -901,7 +982,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "4996391818b3",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/b609b6ef1d",
@@ -912,7 +994,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "b97b3c6dcba9",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/bd7ece8190",
@@ -923,7 +1006,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "df2de4ead8d6",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/c34c6174da",
@@ -934,7 +1018,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "523a29abda26",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/cf97683471",
@@ -945,7 +1030,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "91253dfead10",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/d1361f9dd7",
@@ -956,7 +1042,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "76874258766f",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-class-probe/sawlog_ref/analyzer.py:253/db61937f8e",
@@ -967,7 +1054,8 @@
    "reason": "the probe is a word byte and the final (?![W]) ends the run at a non-word byte, so this scan cannot reach past the run",
    "replacement_hash": "ae713f49d321",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-lookaround-drop/sawlog_ref/analyzer.py:253/8a1460dc84",
@@ -978,7 +1066,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "3ae7ef6a02b5",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-lookaround-drop/sawlog_ref/analyzer.py:253/cafa66f979",
@@ -989,7 +1078,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "9f619ec005f4",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:253/2c2ff054f8",
@@ -1000,7 +1090,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "0f698ede8504",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:253/ebe1cc2dcf",
@@ -1011,7 +1102,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "7e6393545a60",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-quant+1/sawlog_ref/analyzer.py:253/949c28b618",
@@ -1022,7 +1114,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "7c61756672ea",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-quant+1/sawlog_ref/analyzer.py:253/ce76588ef5",
@@ -1033,7 +1126,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "3ac75b3609bc",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-quant-1/sawlog_ref/analyzer.py:253/59ce0787ef",
@@ -1044,7 +1138,8 @@
    "reason": "the first lookahead still demands a pure hex run of 7 to 64 digits, so widening or loosening the main match cannot change a match",
    "replacement_hash": "c9b908a421bf",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-quant-1/sawlog_ref/analyzer.py:253/d81299988a",
@@ -1055,7 +1150,8 @@
    "reason": "the first lookahead repeats what the main match and the final (?![W]) already require, so weakening it cannot change a match",
    "replacement_hash": "21b673b3b4d9",
    "line_text": "_NOT_WORD_BEFORE",
-   "column": 4
+   "column": 4,
+   "scope": "<module>"
   },
   {
    "id": "gen/re-opt-add/sawlog_ref/analyzer.py:259/c899d36d5f",
@@ -1066,7 +1162,8 @@
    "reason": "the greedy [0-9]+ has taken every digit, so an optional dot before more digits changes nothing",
    "replacement_hash": "644c009d126b",
    "line_text": "_RE_NUM = re.compile(rb\"[0-9]+(?:\\.[0-9]+)?\")",
-   "column": 21
+   "column": 21,
+   "scope": "<module>"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:297/babfad8fc7",
@@ -1077,7 +1174,8 @@
    "reason": "nothing sorts below the empty bytes, so <= b'' is the same as == b''",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if segs[-1] == b\"\":",
-   "column": 16
+   "column": 16,
+   "scope": "split_lines"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:313/7b5b1ff288",
@@ -1088,7 +1186,8 @@
    "reason": "the literal shape bytes - T : . Z are all below 0x64 ('d'), so >= 0x64 is == 0x64",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "if shape == 0x64:  # 'd'",
-   "column": 17
+   "column": 17,
+   "scope": "_ts_ok"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:323/a0b418ef82",
@@ -1099,7 +1198,8 @@
    "reason": "a 25-byte line (timestamp and space) has no room for a level, so rejecting it here or later is the same",
    "replacement_hash": "8a681a2f041f",
    "line_text": "if len(line) < _TS_LEN + 1 or line[_TS_LEN] != 0x20 or not _ts_ok(line):",
-   "column": 17
+   "column": 17,
+   "scope": "parse_line"
   },
   {
    "id": "gen/int+1/sawlog_ref/analyzer.py:323/caa3df2874",
@@ -1110,7 +1210,8 @@
    "reason": "a 25-byte line (timestamp and space) has no room for a level, so rejecting it here or later is the same",
    "replacement_hash": "da4b9237bacc",
    "line_text": "if len(line) < _TS_LEN + 1 or line[_TS_LEN] != 0x20 or not _ts_ok(line):",
-   "column": 29
+   "column": 29,
+   "scope": "parse_line"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:328/5b8fb0151f",
@@ -1121,7 +1222,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if line.startswith(level, start) and end < len(line) and line[end] == 0x20:",
-   "column": 49
+   "column": 49,
+   "scope": "parse_line"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:358/603640d41b",
@@ -1132,7 +1234,8 @@
    "reason": "the index or run end never exceeds its bound here, so != gives the same answer as <",
    "replacement_hash": "d066fc085455",
    "line_text": "if len(samples) < SAMPLE_MAX_LINES:",
-   "column": 28
+   "column": 28,
+   "scope": "analyze"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:377/78f7d07a1b",
@@ -1143,7 +1246,8 @@
    "reason": "sorted() is stable and the dict keeps first-occurrence order, so the second key (first line) never changes the order",
    "replacement_hash": "b6589fc6ab0d",
    "line_text": "ordered = sorted(templates.items(), key=lambda kv: (-kv[1][0], kv[1][1]))",
-   "column": 73
+   "column": 73,
+   "scope": "analyze"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:382/bc3ad629cf",
@@ -1154,7 +1258,8 @@
    "reason": "a template count is at least 1, so <= 1 is == 1",
    "replacement_hash": "8a681a2f041f",
    "line_text": "\"rare\": sorted(t[1] for t in templates.values() if t[0] == 1),",
-   "column": 64
+   "column": 64,
+   "scope": "analyze"
   },
   {
    "id": "gen/const-trunc/sawlog_ref/analyzer.py:412/d6cc2a37c6",
@@ -1165,7 +1270,8 @@
    "reason": "the codec name 'utf-' normalizes to the alias 'utf' for UTF-8",
    "replacement_hash": "f2f277139eef",
    "line_text": "return raw.decode(\"utf-8\", \"surrogateescape\")",
-   "column": 22
+   "column": 22,
+   "scope": "decode_text"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:422/23678f4dc0",
@@ -1176,7 +1282,8 @@
    "reason": "0x7F is already matched by the test before it, so starting this range at 127 adds nothing",
    "replacement_hash": "008451a05e1e",
    "line_text": "elif cp < 0x20 or cp == 0x7F or 0x80 <= cp <= 0xFFFF:",
-   "column": 40
+   "column": 40,
+   "scope": "encode_text"
   },
   {
    "id": "gen/cmp-flip/sawlog_ref/analyzer.py:424/e905cf6e77",
@@ -1187,7 +1294,8 @@
    "reason": "0xFFFF is already matched by the branch before, so > and >= agree",
    "replacement_hash": "6c22e68f3b48",
    "line_text": "elif cp > 0xFFFF:",
-   "column": 16
+   "column": 16,
+   "scope": "encode_text"
   },
   {
    "id": "gen/int-1/sawlog_ref/analyzer.py:424/290da79154",
@@ -1198,7 +1306,8 @@
    "reason": "0xFFFF is already matched by the branch before, so > 65534 agrees with > 0xFFFF",
    "replacement_hash": "94b6cb6ddb19",
    "line_text": "elif cp > 0xFFFF:",
-   "column": 18
+   "column": 18,
+   "scope": "encode_text"
   },
   {
    "id": "gen/const-trunc/sawlog_ref/analyzer.py:441/7940f67ee9",
@@ -1209,7 +1318,8 @@
    "reason": "the codec name 'utf-' normalizes to the alias 'utf' for UTF-8",
    "replacement_hash": "f2f277139eef",
    "line_text": "out.append(encode_text(v.encode(\"utf-8\")))",
-   "column": 40
+   "column": 40,
+   "scope": "_dump"
   },
   {
    "id": "gen/guard-true/sawlog_ref/analyzer.py:449/ab8213a748",
@@ -1220,7 +1330,8 @@
    "reason": "defensive branch: the report holds no value of another type, and the spec says nothing about the exception raised for one",
    "replacement_hash": "88b33e4e12f7",
    "line_text": "elif isinstance(v, dict):",
-   "column": 9
+   "column": 9,
+   "scope": "_dump"
   },
   {
    "id": "gen/const-append/sawlog_ref/analyzer.py:459/f889a2a364",
@@ -1231,7 +1342,8 @@
    "reason": "text of a defensive TypeError for a type the report never holds; the spec does not fix it",
    "replacement_hash": "ed7cb20acb21",
    "line_text": "raise TypeError(\"cannot encode %r\" % (type(v),))",
-   "column": 24
+   "column": 24,
+   "scope": "_dump"
   },
   {
    "id": "gen/const-trunc/sawlog_ref/analyzer.py:459/1fd2bdceda",
@@ -1242,7 +1354,8 @@
    "reason": "text of a defensive TypeError for a type the report never holds; the spec does not fix it",
    "replacement_hash": "95ef35c5523b",
    "line_text": "raise TypeError(\"cannot encode %r\" % (type(v),))",
-   "column": 24
+   "column": 24,
+   "scope": "_dump"
   },
   {
    "id": "gen/const-append/sawlog_ref/analyzer.py:509/e04673ec6f",
@@ -1253,7 +1366,8 @@
    "reason": "stderr wording of an I/O error is not specified (the spec fixes exit code 2 and empty stdout, which are tested)",
    "replacement_hash": "c16e731a493f",
    "line_text": "print(\"sawlog_ref.analyzer: %s\" % e, file=sys.stderr)",
-   "column": 14
+   "column": 14,
+   "scope": "main"
   }
  ]
 }

@@ -82,10 +82,12 @@ def select(mutants, sample, seed):
     return sorted(random.Random(seed).sample(pool, sample), key=lambda m: (m.file, m.line, m.id))
 
 
-def ratchet(universe, results, ledger):
+def ratchet(universe, results, ledger, texts=None):
     """Problems (a list of text lines) between the run's results and the ledger.
 
     universe: ids of every generated mutant.  results: {id: Result} of those that ran.
+    texts: {id: (source line, column)} of every generated mutant; an entry that recorded its
+    line text and column must still find the same code under its id.
     """
     problems = []
     for mid in sorted(results):
@@ -99,6 +101,10 @@ def ratchet(universe, results, ledger):
         if mid not in universe:
             problems.append("stale ledger entry: %s no longer exists (the code changed: run --rekey to carry "
                             "reasons over to moved mutants, then re-triage what is left)" % mid)
+        elif texts and "line_text" in ledger[mid] and "column" in ledger[mid] \
+                and (ledger[mid]["line_text"], ledger[mid]["column"]) != texts.get(mid):
+            problems.append("stale ledger entry: %s has other code under its id now (the code under this id changed: "
+                            "re-triage, or run --rekey if lines only moved)" % mid)
         elif mid in results and results[mid].status == "killed":
             problems.append("stale ledger entry: %s no longer survives (a test kills it now; delete the entry)" % mid)
     return problems
@@ -109,32 +115,36 @@ def _digest(text):
 
 
 def _fields_of(m):
-    return (m.file, m.operator, _digest(m.replacement), m.source_line, m.column)
+    return (m.file, m.operator, _digest(m.replacement), m.source_line, m.column, m.scope)
+
+
+_FIELDS = ("file", "operator", "replacement_hash", "line_text", "column", "scope")
 
 
 def rekey(root, files, ledger_path):
     """Carry ledger reasons over to mutants whose line numbers moved.  Returns a summary text.
 
-    An entry without descriptive fields whose id still exists gets them filled in (file, line,
-    operator, replacement, replacement_hash, line_text, column).  Then entries and mutants are
-    grouped by (file, operator, replacement hash, source line, column), which a pure insertion of
-    lines elsewhere does not change.  A group with as many entries as mutants is paired in line
-    order (an insertion keeps the order of identical-looking lines).  Otherwise a single stale
-    entry with a single free mutant is paired.  Anything else is left as it is.  A reason is
-    never invented.
+    The aim is that a reason never ends up on other code, so it is conservative.  An entry that
+    lacks descriptive fields but whose id exists gets them filled in.  Entries and mutants are
+    then grouped by (file, operator, replacement hash, source line, column, enclosing function or
+    class), which an insertion of lines elsewhere does not change.  A group with as many entries
+    as mutants is paired in line order, but only if the entries share one reason (identical-looking
+    lines with different reasons could be swapped).  Otherwise one stale entry and one free mutant
+    are paired.  A move onto the id of an entry that is not moving is refused.  Everything else is
+    left as it is and counted as ambiguous or unmatched.  A reason is never invented.
     """
     ledger_path = Path(ledger_path)
     ledger = load_ledger(ledger_path)
     mutants = mutant_generator.generate(root, files)
     by_id = {m.id: m for m in mutants}
-    fields = ("file", "operator", "replacement_hash", "line_text", "column")
     entries = {}
     for mid, e in ledger.items():
         e = dict(e)
         m = by_id.get(mid)
-        if m is not None and not all(f in e for f in fields):
+        if m is not None and not all(f in e for f in _FIELDS):
             e.update(file=m.file, line=m.line, operator=m.operator, replacement=m.replacement[:80],
-                     replacement_hash=_digest(m.replacement), line_text=m.source_line, column=m.column)
+                     replacement_hash=_digest(m.replacement), line_text=m.source_line, column=m.column,
+                     scope=m.scope)
         entries[mid] = e
 
     def group(items, get):
@@ -143,41 +153,49 @@ def rekey(root, files, ledger_path):
             out.setdefault(get(item), []).append(item)
         return out
 
-    ent_groups = group([e for e in entries.values() if all(f in e for f in fields)],
-                       lambda e: tuple(e[f] for f in fields))
+    ent_groups = group([e for e in entries.values() if all(f in e for f in _FIELDS)],
+                       lambda e: tuple(e[f] for f in _FIELDS))
     mut_groups = group(mutants, _fields_of)
-    moves = []
-    by_order = ambiguous = 0
+    moves = []  # (entry, mutant, paired by line order)
+    ambiguous = 0
     for k, es in ent_groups.items():
         ms = sorted(mut_groups.get(k, []), key=lambda m: m.line)
-        es = sorted(es, key=lambda e: e["line"])
+        es = sorted(es, key=lambda e: e.get("line", 0))
         if len(es) == len(ms):
-            pairs = list(zip(es, ms, strict=True))
+            pairs = [(e, m, len(es) > 1) for e, m in zip(es, ms, strict=True) if e["id"] != m.id]
+            if len(es) > 1 and len({e["reason"] for e in es}) > 1:
+                ambiguous += len(pairs)  # identical-looking lines with different reasons: could swap
+                continue
         else:
             stale = [e for e in es if e["id"] not in by_id]
             free = [m for m in ms if m.id not in entries]
             if len(stale) == 1 and len(free) == 1:
-                pairs = [(stale[0], free[0])]
+                pairs = [(stale[0], free[0], False)]
             else:
                 ambiguous += len(stale) if free else 0
                 continue
-        moved = [(e, m) for e, m in pairs if e["id"] != m.id]
-        moves += moved
-        if len(es) > 1:
-            by_order += len(moved)
-    # apply every move at once: a new id may equal the old id of an entry that moves too
-    for e, _ in moves:
+        moves += pairs
+    # A new id may equal the old id of an entry that moves too (fine: all moves apply at once) or of
+    # one that does not (refused: it would overwrite that entry).
+    moving = {e["id"] for e, _, _ in moves}
+    refused = sum(1 for _, m, _ in moves if m.id in entries and m.id not in moving)
+    moves = [mv for mv in moves if not (mv[1].id in entries and mv[1].id not in moving)]
+    for e, _, _ in moves:
         entries.pop(e["id"])
-    for e, m in moves:
+    for e, m, _ in moves:
         e.update(id=m.id, line=m.line)
         entries[m.id] = e
-    rekeyed = len(moves)
     unmatched = sum(1 for mid, e in entries.items()
-                    if mid not in by_id or any(e.get(f) != v for f, v in zip(fields, _fields_of(by_id[mid]), strict=True)))
+                    if mid not in by_id or tuple(e.get(f) for f in _FIELDS) != _entry_key(by_id[mid]))
     ordered = sorted(entries.values(), key=lambda e: (e.get("file", ""), e.get("line", 0), e["id"]))
     ledger_path.write_text(json.dumps({"version": 1, "equivalents": ordered}, indent=1) + "\n", encoding="utf-8")
-    return "rekey: %d entries, rekeyed %d (%d by line order), ambiguous %d, unmatched %d (unmatched and ambiguous " \
-           "entries are left as they are: triage them by hand)" % (len(entries), rekeyed, by_order, ambiguous, unmatched - ambiguous)
+    return "rekey: %d entries, rekeyed %d (%d by line order), ambiguous %d, unmatched %d, refused %d (the others " \
+           "are left as they are: triage them by hand)" % (len(entries), len(moves), sum(1 for mv in moves if mv[2]),
+                                                              ambiguous, max(unmatched - ambiguous - refused, 0), refused)
+
+
+def _entry_key(m):
+    return _fields_of(m)
 
 
 @dataclass
@@ -205,7 +223,7 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
         text = mc.format_report(report)
         return Outcome({}, [text], text, False, len(universe), len(ledger))
     results = {r.id: r for r in report.results}
-    problems = ratchet(universe, results, ledger)
+    problems = ratchet(universe, results, ledger, {m.id: (m.source_line, m.column) for m in everything})
     by_id = {m.id: m for m in chosen}
     survivors = [r for r in report.results if r.status == "survived"]
     killed = sum(r.status == "killed" for r in report.results)

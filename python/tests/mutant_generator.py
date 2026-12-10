@@ -53,6 +53,7 @@ class GeneratedMutant(Mutant):
     replacement: str = ""   # the new text (the id hashes it)
     source_line: str = ""   # the original line, stripped (what --rekey matches on)
     column: int = 0         # where the edit starts in its line (a moved line keeps its columns)
+    scope: str = ""         # enclosing class and function names, "<module>" at top level
 
 
 def mutant_id(file, line, operator, replacement, ordinal=0):
@@ -106,6 +107,11 @@ class _Collector:
         self.file = file
         self.src = _Source(text)
         self.out = []  # (operator, start, end, replacement)
+        self.scopes = []  # (start, end, qualified name) of every class and function
+
+    def scope_at(self, offset):
+        inside = [sc for sc in self.scopes if sc[0] <= offset < sc[1]]
+        return min(inside, key=lambda sc: sc[1] - sc[0])[2] if inside else "<module>"
 
     def add(self, operator, start, end, replacement):
         if self.src.text[start:end] != replacement:
@@ -314,6 +320,18 @@ def _collect(file, text):
     c = _Collector(file, text)
     src = c.src
     toks = None
+
+    def collect_scopes(node, prefix):
+        for child in ast.iter_child_nodes(node):
+            if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                name = prefix + child.name
+                a, b = src.span(child)
+                c.scopes.append((a, b, name))
+                collect_scopes(child, name + ".")
+            else:
+                collect_scopes(child, prefix)
+
+    collect_scopes(tree, "")
 
     def tokens():
         nonlocal toks
@@ -529,7 +547,8 @@ def generate_source(file, text):
             id=mutant_id(file, line, operator, replacement, ordinal), file=file, old=old, new=new,
             reason="%s at %s:%d -> %s" % (operator, file, line, replacement[:60].replace("\n", " ")),
             operator=operator, line=line, replacement=replacement,
-            source_line=c.src.lines[line - 1].strip(), column=start - c.src.starts[line - 1]))
+            source_line=c.src.lines[line - 1].strip(), column=start - c.src.starts[line - 1],
+            scope=c.scope_at(start)))
     out.sort(key=lambda m: (m.line, m.id))
     return out
 
