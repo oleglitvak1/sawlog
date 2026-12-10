@@ -24,6 +24,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 IN_MUTATION_RUN = "SAWLOG_IN_MUTATION_RUN"
+# A mutant can loop and grow a buffer without end; cap each suite run's address space so it
+# fails with MemoryError instead of eating the machine.  A plain run needs well under 200 MiB.
+MEMORY_LIMIT_BYTES = 1024 * 1024 * 1024
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent  # the python/ directory
 # -f: stop at the first failure, which is all a kill needs.
 DEFAULT_CMD = (sys.executable, "-m", "unittest", "discover", "-s", "tests", "-t", ".", "-f")
@@ -100,13 +103,19 @@ def _copy_project(root, dest):
     shutil.copytree(root, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
 
 
+def _limit_memory():  # runs in the child, between fork and exec
+    import resource
+    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT_BYTES, MEMORY_LIMIT_BYTES))
+
+
 def _run_suite(workdir, cmd, timeout):
     """Return (passed, note)."""
     env = {k: v for k, v in os.environ.items() if k not in ("SAWLOG_FUZZ_N", "PYTHONPATH")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env[IN_MUTATION_RUN] = "1"  # lets tests of this tooling skip themselves inside a mutant copy
     try:
-        p = subprocess.run(list(cmd), cwd=workdir, env=env, capture_output=True, timeout=timeout)
+        p = subprocess.run(list(cmd), cwd=workdir, env=env, capture_output=True, timeout=timeout,
+                           preexec_fn=_limit_memory if os.name == "posix" else None)
     except subprocess.TimeoutExpired:
         return False, "timeout after %ds" % timeout
     tail = (p.stderr or p.stdout).decode("utf-8", "replace").strip().splitlines()

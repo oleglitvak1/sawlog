@@ -1,0 +1,648 @@
+"""Tests of the mutant generator and the survivor ledger ratchet, on a tiny throwaway project.
+
+Expected values here come from hand reasoning about each operator, never from running the
+generator.  The real analyzer is not touched.
+"""
+import contextlib
+import io
+import json
+import os
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from tests import generated_mutation_check as gmc
+from tests import mutant_generator as mg
+from tests import mutation_check as mc
+
+# Line numbers matter: the tests below name them.
+CALC = '''import re
+
+
+def _table(chars):
+    t = [False] * 256
+    for c in chars:
+        t[c] = True
+    return tuple(t)
+
+
+_DIGITS = b"012"
+_DOTX = b".x"
+IS_DIGIT = _table(_DIGITS)
+IS_DOTX = _table(_DOTX)
+_GS = b"g"
+IS_GS = _table(b"xyz" + _GS)
+LIMIT = 3
+_RE = re.compile(rb"(?<![a-z])ax{2,3}[0-9]?")
+
+
+def small(n):
+    return n < LIMIT and n >= 0
+
+
+def first(xs):
+    if xs:
+        return xs[0]
+    return None
+
+
+def _end_ok(s, i):
+    return i >= len(s)
+
+
+def label():
+    return {"key": b"<X>"}
+
+
+def spin(n):
+    i = 0
+    while i < n:
+        i += 1
+    return i
+
+
+def pick(a, b):
+    return a if a else b
+
+
+def evens(xs):
+    return [x for x in xs if x % 2 == 0]
+
+
+def between(k):
+    return 1 <= k <= 3
+
+
+def member(x, xs):
+    return x in xs or xs is None
+
+
+_RE2 = re.compile(rb"y{4}z*v??w{1,2}q{2,2}(?:ab)")
+
+
+def is_x(c):
+    return c in b"xXx"
+
+
+if __name__ == "__main__":
+    print(small(1) or 7)
+'''
+
+CALC_TEST = '''import unittest
+from pkg import calc
+
+
+class T(unittest.TestCase):
+    def test_small(self):
+        self.assertTrue(calc.small(2))
+        self.assertFalse(calc.small(3))
+
+    def test_first(self):
+        self.assertEqual(calc.first([5]), 5)
+        self.assertIsNone(calc.first([]))
+
+    def test_table_has_zero_and_one(self):
+        self.assertTrue(calc.IS_DIGIT[0x30] and calc.IS_DIGIT[0x31])
+
+    def test_label(self):
+        self.assertEqual(calc.label(), {"key": b"<X>"})
+'''
+
+F = "pkg/calc.py"
+
+
+def line_of(text):
+    """1-based line number of the one line containing text (computed from CALC itself)."""
+    hits = [i for i, ln in enumerate(CALC.split("\n"), 1) if text in ln]
+    assert len(hits) == 1, (text, hits)
+    return hits[0]
+
+
+def make_project(tmp, calc=CALC):
+    root = Path(tmp) / "proj"
+    (root / "pkg").mkdir(parents=True)
+    (root / "tests").mkdir()
+    (root / "pkg" / "__init__.py").write_text("")
+    (root / "tests" / "__init__.py").write_text("")
+    (root / "pkg" / "calc.py").write_text(calc)
+    (root / "tests" / "test_calc.py").write_text(CALC_TEST)
+    return root
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class GeneratorTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.muts = mg.generate_source(F, CALC)
+
+    def lines_for(self, operator, on_line):
+        """The mutated text of the line `on_line`, for each mutant of `operator` there."""
+        out = []
+        for m in self.muts:
+            if m.operator == operator and m.line == on_line:
+                out.append(mc.apply_edits(CALC, m).split("\n")[on_line - 1])
+        return sorted(out)
+
+    def test_integer_literals_plus_and_minus_one(self):
+        n = line_of("LIMIT = 3")
+        self.assertEqual(self.lines_for("int+1", n), ["LIMIT = 4"])
+        self.assertEqual(self.lines_for("int-1", n), ["LIMIT = 2"])
+
+    def test_comparison_flips_cover_the_other_five_operators(self):
+        n = line_of("return n < LIMIT")
+        self.assertEqual(self.lines_for("cmp-flip", n), sorted([
+            "    return n <= LIMIT and n >= 0", "    return n > LIMIT and n >= 0",
+            "    return n >= LIMIT and n >= 0", "    return n == LIMIT and n >= 0",
+            "    return n != LIMIT and n >= 0",
+            "    return n < LIMIT and n > 0", "    return n < LIMIT and n <= 0",
+            "    return n < LIMIT and n < 0", "    return n < LIMIT and n == 0",
+            "    return n < LIMIT and n != 0",
+        ]))
+
+    def test_and_or_swapped_and_each_operand_dropped(self):
+        n = line_of("return n < LIMIT")
+        self.assertEqual(self.lines_for("bool-swap", n), ["    return n < LIMIT or n >= 0"])
+        self.assertEqual(self.lines_for("bool-drop", n),
+                         ["    return n < LIMIT", "    return n >= 0"])
+
+    def test_if_guards_forced_true_and_false(self):
+        n = line_of("if xs:")
+        self.assertEqual(self.lines_for("guard-true", n), ["    if True:"])
+        self.assertEqual(self.lines_for("guard-false", n), ["    if False:"])
+
+    def test_while_is_only_ever_forced_false_never_true(self):
+        n = line_of("while i < n:")
+        self.assertEqual(self.lines_for("guard-true", n), [])
+        self.assertEqual(self.lines_for("guard-false", n), ["    while False:"])
+
+    def test_conditional_expression_and_comprehension_guards(self):
+        n = line_of("return a if a else b")
+        self.assertEqual(self.lines_for("guard-true", n), ["    return a if True else b"])
+        self.assertEqual(self.lines_for("guard-false", n), ["    return a if False else b"])
+        n = line_of("for x in xs if")
+        self.assertEqual(self.lines_for("guard-true", n), ["    return [x for x in xs if True]"])
+        self.assertEqual(self.lines_for("guard-false", n), ["    return [x for x in xs if False]"])
+
+    def test_chained_comparison_flips_each_operator_separately(self):
+        n = line_of("return 1 <= k <= 3")
+        got = self.lines_for("cmp-flip", n)
+        self.assertEqual(len(got), 10)
+        self.assertIn("    return 1 < k <= 3", got)
+        self.assertIn("    return 1 <= k != 3", got)
+        self.assertNotIn("    return 1 < k < 3", got)  # one operator at a time
+
+    def test_membership_and_identity_comparisons_are_negated(self):
+        n = line_of("return x in xs")
+        self.assertEqual(self.lines_for("cmp-flip", n), sorted([
+            "    return x not in xs or xs is None", "    return x in xs or xs is not None"]))
+
+    BASE2 = rb"y{4}z*v??w{1,2}q{2,2}(?:ab)"
+
+    def test_single_number_and_ranged_quantifiers(self):
+        n = line_of("_RE2 = re.compile")
+        got = self.regex_patterns("re-quant+1", n) + self.regex_patterns("re-quant-1", n)
+        b = self.BASE2
+        want = [b.replace(b"y{4}", b"y{5}"), b.replace(b"y{4}", b"y{3}"),
+                b.replace(b"w{1,2}", b"w{2,2}"), b.replace(b"w{1,2}", b"w{1,3}"),
+                b.replace(b"w{1,2}", b"w{0,2}"), b.replace(b"w{1,2}", b"w{1,1}"),
+                b.replace(b"q{2,2}", b"q{2,3}"), b.replace(b"q{2,2}", b"q{1,2}")]
+        # q{3,2} and q{2,1} do not compile, so they are not generated
+        self.assertEqual(sorted(got), sorted(want))
+
+    def test_star_and_lazy_quantifiers_are_neither_dropped_nor_given_a_question_mark(self):
+        n = line_of("_RE2 = re.compile")
+        self.assertEqual(self.regex_patterns("re-opt-drop", n), [])  # `??` is lazy-optional, not a plain `?`
+        b = self.BASE2
+        self.assertEqual(sorted(self.regex_patterns("re-opt-add", n)), sorted([
+            b.replace(b"(?:ab)", b"(?:ab)?"), b.replace(b"(?:ab)", b"(?:a?b)"), b.replace(b"(?:ab)", b"(?:ab?)")]))
+
+    def test_a_non_capturing_group_is_not_a_lookaround(self):
+        self.assertEqual(self.regex_patterns("re-lookaround-drop", line_of("_RE2 = re.compile")), [])
+
+    def test_bool_constants_get_no_integer_mutants(self):
+        n = line_of("t = [False]")
+        self.assertEqual(self.lines_for("int+1", n), ["    t = [False] * 257"])
+        self.assertEqual(self.lines_for("int-1", n), ["    t = [False] * 255"])
+
+    def test_membership_literal_probes_and_removals_use_the_literal_alone(self):
+        n = line_of('return c in b"xXx"')
+        removed = self.lines_for("bytes-remove", n)
+        self.assertEqual(removed, ["    return c in b'xx'"])  # dropping an x leaves the same set
+        probes = self.lines_for("bytes-probe", n)
+        self.assertEqual(len(probes), 9)  # not x, which is a member
+        self.assertNotIn("    return c in b'xXxx'", probes)
+        self.assertIn("    return c in b'xXxg'", probes)
+
+    def test_the_main_guard_is_never_mutated(self):
+        n = line_of('if __name__ == "__main__":')
+        self.assertEqual([m for m in self.muts if m.line in (n, n + 1)], [])
+
+    def test_boundary_helper_return_forced_and_negated(self):
+        n = line_of("return i >= len(s)")
+        self.assertEqual(self.lines_for("helper-true", n), ["    return True"])
+        self.assertEqual(self.lines_for("helper-false", n), ["    return False"])
+        self.assertEqual(self.lines_for("helper-not", n), ["    return not (i >= len(s))"])
+
+    def test_byte_table_source_each_member_removed_once(self):
+        n = line_of('_DIGITS = b"012"')
+        self.assertEqual(self.lines_for("bytes-remove", n),
+                         ["_DIGITS = b'01'", "_DIGITS = b'02'", "_DIGITS = b'12'"])
+
+    def test_byte_table_source_each_probe_added_unless_already_a_member(self):
+        n = line_of('_DIGITS = b"012"')
+        got = self.lines_for("bytes-probe", n)
+        self.assertEqual(len(got), 10)
+        self.assertIn("_DIGITS = b'012g'", got)
+        self.assertIn("_DIGITS = b'012 '", got)
+        self.assertIn("_DIGITS = b'012\\x80'", got)
+        m = line_of('_DOTX = b".x"')
+        got = self.lines_for("bytes-probe", m)
+        self.assertEqual(len(got), 8)  # '.' and 'x' are already members
+        self.assertNotIn("_DOTX = b'.x.'", got)
+        self.assertNotIn("_DOTX = b'.xx'", got)
+
+    def test_byte_probe_or_removal_that_leaves_every_table_unchanged_is_not_generated(self):
+        # _GS only feeds IS_GS = _table(b"xyz" + _GS), which already has x, y and z:
+        n = line_of('_GS = b"g"')
+        got = self.lines_for("bytes-probe", n)
+        self.assertNotIn("_GS = b'gx'", got)
+        self.assertIn("_GS = b'gZ'", got)
+        self.assertEqual(len(got), 8)  # g is a member; x is in the other literal
+        # the literal b"xyz" inside the call: removing x or adding g changes nothing / something
+        m = line_of('IS_GS = _table(b"xyz" + _GS)')
+        removed = self.lines_for("bytes-remove", m)
+        self.assertEqual(removed, ["IS_GS = _table(b'xy' + _GS)", "IS_GS = _table(b'xz' + _GS)", "IS_GS = _table(b'yz' + _GS)"])
+        added = self.lines_for("bytes-probe", m)
+        self.assertNotIn("IS_GS = _table(b'xyzg' + _GS)", added)  # g is already in _GS
+        self.assertIn("IS_GS = _table(b'xyzZ' + _GS)", added)
+
+    def test_regex_quantifier_numbers_plus_and_minus_one(self):
+        n = line_of("_RE = re.compile")
+        pats = self.regex_patterns("re-quant+1", n) + self.regex_patterns("re-quant-1", n)
+        want = [rb"(?<![a-z])ax{3,3}[0-9]?", rb"(?<![a-z])ax{1,3}[0-9]?",
+                rb"(?<![a-z])ax{2,4}[0-9]?", rb"(?<![a-z])ax{2,2}[0-9]?"]
+        self.assertEqual(sorted(pats), sorted(want))
+
+    def regex_patterns(self, operator, on_line):
+        out = []
+        for m in self.muts:
+            if m.operator == operator and m.line == on_line:
+                text = mc.apply_edits(CALC, m).split("\n")[on_line - 1]
+                head, _, tail = text.partition("re.compile(")
+                self.assertTrue(head.startswith("_RE"), text)
+                out.append(eval(tail[:-1]))
+        return out
+
+    def test_regex_class_widened_by_each_probe(self):
+        n = line_of("_RE = re.compile")
+        pats = self.regex_patterns("re-class-probe", n)
+        self.assertEqual(len(pats), 18)  # [a-z] takes the 8 probes outside it, [0-9] all 10
+        self.assertIn(rb"(?<![a-zZ])ax{2,3}[0-9]?", pats)
+        self.assertNotIn(rb"(?<![a-zg])ax{2,3}[0-9]?", pats)  # g is already in [a-z]
+        self.assertNotIn(rb"(?<![a-zx])ax{2,3}[0-9]?", pats)
+        self.assertIn(b"(?<![a-z])ax{2,3}[0-9\x80]?", pats)  # the byte 0x80 itself
+
+    def test_regex_lookaround_removed(self):
+        n = line_of("_RE = re.compile")
+        self.assertEqual(self.regex_patterns("re-lookaround-drop", n), [rb"ax{2,3}[0-9]?"])
+
+    def test_regex_optional_removed_and_added(self):
+        n = line_of("_RE = re.compile")
+        self.assertEqual(self.regex_patterns("re-opt-drop", n), [rb"(?<![a-z])ax{2,3}[0-9]"])
+        added = self.regex_patterns("re-opt-add", n)
+        self.assertIn(rb"(?<![a-z])a?x{2,3}[0-9]?", added)  # after the plain atom a
+        self.assertNotIn(rb"(?<![a-z])ax{2,3}?[0-9]?", added)  # that would be lazy, not optional
+        self.assertNotIn(rb"(?<![a-z])ax{2,3}[0-9]??", added)
+
+    def test_string_and_bytes_constants_changed(self):
+        n = line_of('return {"key"')
+        self.assertEqual(self.lines_for("const-append", n),
+                         sorted(['    return {"keyX": b"<X>"}', '    return {"key": b"<X>X"}']))
+        self.assertEqual(self.lines_for("const-trunc", n),
+                         sorted(['    return {"ke": b"<X>"}', '    return {"key": b"<X"}']))
+
+    def test_every_mutant_applies_compiles_and_differs(self):
+        self.assertTrue(self.muts)
+        for m in self.muts:
+            out = mc.apply_edits(CALC, m)
+            self.assertNotEqual(out, CALC, m.id)
+            code = compile(out, F, "exec")
+            try:
+                exec(code, {"__name__": "calc"})
+            except re.error as e:  # a pattern that does not compile must never be generated
+                self.fail("%s: %s" % (m.id, e))
+            except Exception:
+                pass  # a mutant may misbehave when run; only an invalid regex is the generator's fault
+
+    def test_ids_are_unique_and_stable(self):
+        ids = [m.id for m in self.muts]
+        self.assertEqual(len(ids), len(set(ids)))
+        self.assertEqual(ids, [m.id for m in mg.generate_source(F, CALC)])
+
+    def test_id_changes_with_line_file_operator_and_replacement(self):
+        a = mg.mutant_id("f.py", 10, "int+1", "4")
+        self.assertEqual(a, mg.mutant_id("f.py", 10, "int+1", "4"))
+        for other in (("g.py", 10, "int+1", "4"), ("f.py", 11, "int+1", "4"),
+                      ("f.py", 10, "int-1", "4"), ("f.py", 10, "int+1", "5")):
+            self.assertNotEqual(a, mg.mutant_id(*other))
+
+    def test_generated_ids_do_not_depend_on_other_lines_content(self):
+        # inserting an unrelated comment at the end changes no id
+        more = mg.generate_source(F, CALC + "# trailing comment\n")
+        self.assertEqual([m.id for m in self.muts], [m.id for m in more])
+        # inserting a line at the top moves every line number, so ids change
+        shifted = mg.generate_source(F, "# top\n" + CALC)
+        self.assertTrue({m.id for m in self.muts}.isdisjoint({m.id for m in shifted}))
+
+    def test_pieces_of_an_f_string_are_not_mutated_but_its_expressions_are(self):
+        src = 'def f(g):\n    return f"empty {g:>5} {g + 1}"\n'
+        got = mg.generate_source(F, src)
+        self.assertEqual({m.operator for m in got}, {"int+1", "int-1"})  # only the 1 in {g + 1}
+        self.assertEqual({mc.apply_edits(src, m).split("\n")[1] for m in got},
+                         {'    return f"empty {g:>5} {g + 2}"', '    return f"empty {g:>5} {g + 0}"'})
+
+    def test_an_edit_that_does_not_compile_is_dropped(self):
+        from unittest import mock
+        real = mg._collect
+
+        def with_bad_edit(file, text):
+            c = real(file, text)
+            c.out.append(("bad", 0, 1, "("))  # replaces the first character by an open parenthesis
+            return c
+        with mock.patch.object(mg, "_collect", with_bad_edit):
+            got = mg.generate_source(F, CALC)
+        self.assertNotIn("bad", {m.operator for m in got})
+        self.assertEqual([m.id for m in got], [m.id for m in self.muts])
+
+    def test_docstrings_and_help_text_are_not_mutated(self):
+        src = 'def f(p):\n    """doc 7"""\n    p.add(help="h 5", description="d")\n    return 0\n'
+        ops = {(m.operator, m.line) for m in mg.generate_source(F, src)}
+        self.assertFalse(any(line in (2, 3) for _, line in ops), ops)
+        self.assertIn(("int+1", 4), ops)
+
+    def test_generate_reads_files_from_a_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_project(tmp)
+            got = mg.generate(root, [F])
+            self.assertEqual([m.id for m in got], [m.id for m in self.muts])
+            self.assertTrue(all(m.file == F for m in got))
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class Helpers(unittest.TestCase):
+    def test_unique_edit_uses_the_least_context_that_makes_the_text_unique(self):
+        # "a" occurs twice; "ab" once, so one byte of context to the right is enough
+        self.assertEqual(mg._unique_edit("ab ac", 0, 1, "X"), ("ab", "Xb"))
+        # to the left: "xa" is unique, "a" is not
+        self.assertEqual(mg._unique_edit("xa ya", 1, 2, "X"), ("xa", "xX"))
+        # already unique: no context at all
+        self.assertEqual(mg._unique_edit("abc", 1, 2, "X"), ("b", "X"))
+
+    def test_a_replacement_equal_to_the_original_text_is_not_a_mutant(self):
+        c = mg._Collector("f.py", "x = 1")
+        c.add("op", 4, 5, "1")
+        self.assertEqual(c.out, [])
+        c.add("op", 4, 5, "2")
+        self.assertEqual(c.out, [("op", 4, 5, "2")])
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class ClassMembers(unittest.TestCase):
+    """What a character class body matches (used to skip probes that are already members)."""
+
+    def test_ranges_escapes_and_literals(self):
+        self.assertEqual(mg._class_members("a-c"), {97, 98, 99})
+        self.assertEqual(mg._class_members("0-9a-f"), set(b"0123456789abcdef"))
+        self.assertEqual(mg._class_members(r"\x80"), {0x80})
+        self.assertEqual(mg._class_members(r"\-"), {0x2D})
+        self.assertEqual(mg._class_members(r"x\-z"), {0x78, 0x2D, 0x7A})
+        self.assertEqual(mg._class_members("a-"), {0x61, 0x2D})  # a trailing dash is a literal
+        self.assertEqual(mg._class_members(r"\.\/"), {0x2E, 0x2F})
+        self.assertEqual(mg._class_members(r"\d"), set(b"0123456789"))
+        self.assertEqual(mg._class_members(r"\s"), set(b" \t\n\r\x0b\x0c"))
+        self.assertEqual(mg._class_members(r"\w"), set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_"))
+
+    def test_unsure_cases_give_none_so_no_probe_is_skipped(self):
+        for body in ("^a", r"\b", r"\p", "a-\\x41"):
+            with self.subTest(body=body):
+                self.assertIsNone(mg._class_members(body))
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class Ratchet(unittest.TestCase):
+    def res(self, **status):
+        return {k: mc.Result(k, False, v) for k, v in status.items()}
+
+    def ledger(self, *ids):
+        return {i: {"id": i, "reason": "because"} for i in ids}
+
+    def test_clean_run_has_no_problems(self):
+        self.assertEqual(gmc.ratchet({"a", "b"}, self.res(a="killed", b="survived"), self.ledger("b")), [])
+
+    def test_unknown_survivor_fails(self):
+        problems = gmc.ratchet({"a", "b"}, self.res(a="killed", b="survived"), self.ledger())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("b", problems[0])
+        self.assertIn("not in the ledger", problems[0])
+
+    def test_ledger_entry_that_no_longer_survives_fails(self):
+        problems = gmc.ratchet({"a"}, self.res(a="killed"), self.ledger("a"))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no longer survives", problems[0])
+
+    def test_ledger_entry_that_no_longer_exists_fails_even_in_a_sample(self):
+        problems = gmc.ratchet({"a"}, self.res(a="killed"), self.ledger("gone"))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("no longer exists", problems[0])
+
+    def test_ledger_entry_outside_the_sample_is_not_judged(self):
+        self.assertEqual(gmc.ratchet({"a", "b"}, self.res(a="killed"), self.ledger("b")), [])
+
+    def test_error_result_fails(self):
+        problems = gmc.ratchet({"a"}, self.res(a="error"), self.ledger())
+        self.assertEqual(len(problems), 1)
+        self.assertIn("error", problems[0])
+
+    def test_error_result_for_a_ledger_entry_also_fails(self):
+        self.assertEqual(len(gmc.ratchet({"a"}, self.res(a="error"), self.ledger("a"))), 1)
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class LedgerFile(unittest.TestCase):
+    def write(self, data):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        p = Path(tmp.name) / "ledger.json"
+        p.write_text(data if isinstance(data, str) else json.dumps(data))
+        return p
+
+    def test_loads_entries_by_id(self):
+        p = self.write({"version": 1, "equivalents": [{"id": "x", "reason": "r"}]})
+        self.assertEqual(gmc.load_ledger(p)["x"]["reason"], "r")
+
+    def test_missing_file_is_an_empty_ledger(self):
+        self.assertEqual(gmc.load_ledger(Path("/nonexistent/ledger.json")), {})
+
+    def test_bad_ledgers_are_rejected(self):
+        for bad in ("not json",
+                    {"version": 2, "equivalents": []},
+                    {"version": 1, "equivalents": [{"id": "x", "reason": ""}]},
+                    {"version": 1, "equivalents": [{"id": "x", "reason": "   "}]},
+                    {"version": 1, "equivalents": [{"reason": "r"}]},
+                    {"version": 1, "equivalents": [{"id": "x", "reason": "r"}, {"id": "x", "reason": "s"}]}):
+            with self.subTest(bad=bad):
+                with self.assertRaises(ValueError):
+                    gmc.load_ledger(self.write(bad))
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class Selection(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.MUTS = mg.generate_source(F, CALC)
+
+    def test_no_sample_selects_everything(self):
+        self.assertEqual(gmc.select(self.MUTS, None, 0), self.MUTS)
+
+    def test_sample_is_deterministic_for_a_seed_and_differs_between_seeds(self):
+        a = gmc.select(self.MUTS, 30, 1)
+        self.assertEqual(len(a), 30)
+        self.assertEqual([m.id for m in a], [m.id for m in gmc.select(self.MUTS, 30, 1)])
+        self.assertNotEqual([m.id for m in a], [m.id for m in gmc.select(self.MUTS, 30, 2)])
+        self.assertEqual(len({m.id for m in a}), 30)
+
+    def test_sample_does_not_depend_on_the_order_of_the_input(self):
+        a = gmc.select(self.MUTS, 30, 1)
+        b = gmc.select(list(reversed(self.MUTS)), 30, 1)
+        self.assertEqual([m.id for m in a], [m.id for m in b])
+
+    def test_sample_is_ordered_by_file_and_line(self):
+        got = gmc.select(self.MUTS, 30, 1)
+        self.assertEqual([(m.file, m.line) for m in got], sorted((m.file, m.line) for m in got))
+
+    def test_sample_larger_than_the_pool_selects_everything(self):
+        self.assertEqual(len(gmc.select(self.MUTS, 10 ** 6, 1)), len(self.MUTS))
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class SuiteCommand(unittest.TestCase):
+    def test_fast_modules_first_fuzz_last_and_no_module_dropped(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tests").mkdir()
+            for n in ("test_fuzz", "test_zeta", "test_cli", "test_alpha", "test_normalize", "test_lines", "test_report"):
+                (Path(tmp) / "tests" / (n + ".py")).write_text("")
+            (Path(tmp) / "tests" / "helper.py").write_text("")
+            cmd = gmc.suite_command(Path(tmp))
+        self.assertEqual(cmd[1:4], ("-m", "unittest", "-f"))
+        self.assertEqual([c[len("tests."):] for c in cmd[4:]],
+                         ["test_lines", "test_report", "test_normalize", "test_cli", "test_alpha", "test_zeta", "test_fuzz"])
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class EndToEnd(unittest.TestCase):
+    """Run the whole check on the tiny project with its own tiny suite."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.root = make_project(cls.tmp.name)
+        cls.empty = Path(cls.tmp.name) / "empty.json"
+        cls.empty.write_text(json.dumps({"version": 1, "equivalents": []}))
+        cls.first = gmc.check(cls.root, [F], cls.empty, None, 0, jobs=4, timeout=60)
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def survivors(self):
+        return sorted(i for i, r in self.first.results.items() if r.status == "survived")
+
+    def test_a_known_mutant_is_killed_and_a_known_one_survives(self):
+        by = {m.id: m for m in mg.generate(self.root, [F])}
+        killed = [i for i, r in self.first.results.items() if r.status == "killed"]
+        self.assertTrue(killed)
+        # LIMIT 3 -> 4 makes small(3) true: the suite asserts it is false
+        limit = next(m for m in by.values() if m.operator == "int+1" and m.line == line_of("LIMIT = 3"))
+        self.assertEqual(self.first.results[limit.id].status, "killed")
+        # removing the member 2 from _DIGITS changes nothing the tiny suite looks at
+        rm2 = next(m for m in by.values() if m.operator == "bytes-remove"
+                   and m.line == line_of('_DIGITS = b"012"') and "b'01'" in m.new)
+        self.assertEqual(self.first.results[rm2.id].status, "survived")
+
+    def test_unknown_survivors_fail_the_ratchet(self):
+        self.assertTrue(self.survivors())
+        self.assertNotEqual(self.first.exit_code(), 0)
+        self.assertIn("not in the ledger", self.first.text)
+
+    def test_a_full_ledger_passes_and_a_stale_entry_then_fails(self):
+        ledger = Path(self.tmp.name) / "full.json"
+        entries = [{"id": i, "reason": "triaged in test"} for i in self.survivors()]
+        ledger.write_text(json.dumps({"version": 1, "equivalents": entries}))
+        ok = gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60)
+        self.assertEqual(ok.problems, [])
+        self.assertEqual(ok.exit_code(), 0)
+        killed = next(i for i, r in self.first.results.items() if r.status == "killed")
+        stale = Path(self.tmp.name) / "stale.json"
+        stale.write_text(json.dumps({"version": 1, "equivalents": entries + [{"id": killed, "reason": "wrong"}]}))
+        bad = gmc.check(self.root, [F], stale, None, 0, jobs=4, timeout=60)
+        self.assertEqual(bad.exit_code(), 1)
+        self.assertIn("no longer survives", bad.text)
+        gone = Path(self.tmp.name) / "gone.json"
+        gone.write_text(json.dumps({"version": 1, "equivalents": entries + [{"id": "gen/none", "reason": "x"}]}))
+        bad = gmc.check(self.root, [F], gone, None, 0, jobs=4, timeout=60)
+        self.assertEqual(bad.exit_code(), 1)
+        self.assertIn("no longer exists", bad.text)
+
+    def test_sample_runs_only_n_mutants(self):
+        part = gmc.check(self.root, [F], self.empty, 12, 5, jobs=4, timeout=60)
+        self.assertEqual(len(part.results), 12)
+
+    def test_unknown_survivors_are_listed_with_their_ids(self):
+        self.assertIn("Survivors not in the ledger:", self.first.text)
+        for i in self.survivors()[:3]:
+            self.assertIn("  " + i + "\n", self.first.text)
+
+    def test_a_failing_baseline_aborts_with_exit_1_and_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_project(tmp, CALC.replace("return n < LIMIT and n >= 0", "return False"))
+            out = gmc.check(root, [F], self.empty, 5, 1, jobs=2, timeout=60)
+        self.assertEqual(out.exit_code(), 1)
+        self.assertFalse(out.baseline_ok)
+        self.assertIn("BASELINE FAILED", out.text)
+        self.assertEqual(out.results, {})
+
+    def test_list_prints_counts_per_operator_and_runs_nothing(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gmc.main(["--list"], root=self.root, files=[F])
+        self.assertEqual(code, 0)
+        lines = out.getvalue().splitlines()
+        counts = {}
+        for m in mg.generate(self.root, [F]):
+            counts[m.operator] = counts.get(m.operator, 0) + 1
+        for op, n in counts.items():
+            self.assertIn("%-20s %d" % (op, n), lines)
+        self.assertEqual(lines[-1], "%-20s %d" % ("total", sum(counts.values())))
+
+    def test_filter_runs_only_matching_mutants_and_says_so(self):
+        part = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, only="/int+1/")
+        self.assertTrue(part.results)
+        self.assertTrue(all("/int+1/" in i for i in part.results))
+        self.assertIn("filtered", part.text)
+
+    def test_real_tree_is_untouched(self):
+        self.assertEqual((self.root / F).read_text(), CALC)
+
+    def test_main_prints_the_report_and_returns_the_exit_code(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gmc.main(["--sample", "6", "--seed", "3", "-j", "4", "--ledger", str(self.empty)],
+                            root=self.root, files=[F])
+        self.assertIn(code, (0, 1))
+        self.assertIn("generated mutants", out.getvalue())
+        self.assertEqual(code, 1 if "FAIL" in out.getvalue() else 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -107,6 +107,32 @@ class TimestampShape(unittest.TestCase):
                     self.assertIsNone(analyzer.parse_line(bad + b" INFO x"))
 
 
+class SeparatorSweep(unittest.TestCase):
+    """The two single-space separators of `TIMESTAMP SP LEVEL SP MESSAGE`, for all 256 bytes.
+
+    Section 3: the byte after the timestamp and the byte after the level must be 0x20 and
+    nothing else, so a line is parsed exactly when that byte is a space.
+    """
+
+    def test_byte_after_the_timestamp(self):
+        for b in range(256):
+            with self.subTest(byte=b):
+                got = analyzer.parse_line(TS + bytes([b]) + b"INFO x")
+                if b == 0x20:
+                    self.assertEqual(got, (TS, b"INFO", b"x"))
+                else:
+                    self.assertIsNone(got)
+
+    def test_byte_after_the_level(self):
+        for b in range(256):
+            with self.subTest(byte=b):
+                got = analyzer.parse_line(TS + b" INFO" + bytes([b]) + b"x")
+                if b == 0x20:
+                    self.assertEqual(got, (TS, b"INFO", b"x"))
+                else:
+                    self.assertIsNone(got)
+
+
 class EdgeTotals(unittest.TestCase):
     """Section 2 fixtures with the expected totals, written by hand."""
 

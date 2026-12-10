@@ -71,3 +71,19 @@ Mistakes made by the AI drafting model while writing the two checks that came ou
 | Even after that, three PR review rounds found more survivors in the tools: most of the model-name regex untested, "uncommitted" changes untested, edit order and the length guard in the runner untested, a binary file that could stop the check (`break` instead of `continue`), non-UTF-8 files, allow-list matching, a stale equivalent that errors, and `--no-cachex` wrongly listed as equivalent (the usage text in the spec shows it) | PR review, rounds 1 to 3, by mutation | A table test for the regex, a test for each other gap, a usage-text test, and the mutant moved out of the equivalent list |
 
 Lesson: this is entry 3 again, one level up. The checking tools needed the same treatment as the code they check.
+
+## 5. Generated mutants and the review loop (proposed entry, pending owner approval)
+
+Mistakes made by the AI drafting model while building the generator and the ratchet, and gaps in older tests that the generator found on its first full run.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| Three gaps in the oracle's own tests that five review rounds had not found: the byte after the timestamp was only tested with a few values (`line[24] < 0x20` survived), the IP port class could be widened with `x` or `Z`, and an input path sorting before `-` (such as `+in.log`) could be taken for stdin. The spec's usage line (`INPUT`, the program name) was checked only as a substring | First full generated run, 170 survivors triaged by hand and by a differential probe over random logs | A sweep over all 256 bytes for each separator, an IP boundary sweep (before, after the groups, after the port), a CLI test with such paths, a stricter usage test |
+| The new IP sweep expected `1.2.3.4` to normalize to four `<NUM>`. The NUM rule takes `1.2` as one token, so the answer is `<NUM>.<NUM>` | The test failed against the (correct) scanner | Expected value corrected by hand from section 4 |
+| The first generator proposed probes that were already members (`g`, `x`, `Z`, `_` into `[A-Za-z0-9_]`, `_` into a table that has it), so 48 of the first 170 survivors were noise | Triage of the first full run | The generator skips a probe when the class, or every table the literal feeds, already has it. A test on the tiny project |
+| The generator mutated the pieces of an f-string, which gives code that does not compile | Running the generator over stdlib modules, not a test | Pieces of an f-string are skipped, and an edit that does not compile is dropped (both tested) |
+| A mutant that grows a buffer in a loop used all the memory of the sandbox and the kernel killed processes | A warning during the first sample run | The runner caps the address space of each suite run, with a test |
+| `-k` without `--sample` crashed in the report line, which no test reached | Running the command by hand | A test for the filter path |
+| The first tests of the generator and the ratchet left 14 of 51 hand mutants alive: no `while`, comprehension, conditional expression, chained comparison, `in` or `is`, single-number quantifier or lazy `??` in the tiny project, no test of `--list`, of a failing baseline, of the order of a sample, or of the minimal context of an edit | Mutating the new tools by hand, as the rules ask (the tools are not replayable by the catalogue) | Tiny project extended and a test per gap. Eight mutants remain, all equivalent: `>=` against `>` on a full-size sample, a redundant baseline check in `exit_code`, ids that carry file, line and operator in the clear as well as in the hash (three), the guarded empty-literal truncation, an unreachable second `and` token, and the default timeout value |
+
+Lesson: a machine that explores the mutant space found in one run what rounds of reviewers had been finding one at a time, and the generator itself needed the same treatment (hand mutation of the tool) as the code it checks.

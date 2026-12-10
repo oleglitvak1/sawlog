@@ -89,6 +89,13 @@ class MutationCheck(unittest.TestCase):
         self.assertEqual(self.status(rep, "hang"), "killed")
         self.assertIn("timeout", rep.results[0].detail)
 
+    def test_a_mutant_that_allocates_too_much_memory_is_killed_not_left_to_eat_the_machine(self):
+        # Untouched zero-filled memory is lazy, so without a limit this mutant returns the right
+        # answer and survives; with the address-space limit the allocation fails.
+        big = "return len(bytearray(%d)) * 0 + a + b" % (3 * 1024 ** 3)
+        m = mc.Mutant("greedy", "pkg/calc.py", "return a + b", big, "allocates 3 GiB, then adds")
+        self.assertEqual(self.status(self.run_all([m]), "greedy"), "killed")
+
     def test_mutant_that_does_not_compile_is_an_error_not_a_kill(self):
         m = mc.Mutant("syntax", "pkg/calc.py", "return a + b", "return a +", "broken syntax")
         self.assertEqual(self.status(self.run_all([m]), "syntax"), "error")
