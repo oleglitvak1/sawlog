@@ -187,6 +187,57 @@ class ByteClassSweep(unittest.TestCase):
                     self.assertEqual(got, want)
 
 
+class IpBoundarySweep(unittest.TestCase):
+    """One byte before an IP, after the four groups, and after the port, for all 256 values.
+
+    Section 4: an IP starts after a non-word byte (or the start) and ends before a non-word
+    byte (or the end).  A word byte after the port gives up the port (the retry without it),
+    so `:80` is left behind as `:<NUM>`.  Word bytes are letters, digits and `_`.
+    """
+
+    WORD = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
+    DIGITS = set(b"0123456789")
+
+    def test_byte_before(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                got = fn(bytes([b]) + b"1.2.3.4")
+                if b == 0x2F:
+                    want = b"<PATH>"  # '/1.2.3.4' is a path
+                elif b in self.DIGITS:
+                    want = b"<IP>"  # 11.2.3.4: the digit joins the first group
+                elif b in self.WORD:
+                    want = bytes([b]) + b"<NUM>.<NUM>"
+                else:
+                    want = bytes([b]) + b"<IP>"
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, want)
+
+    def test_byte_after_the_fourth_group(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                got = fn(b"1.2.3.4" + bytes([b]))
+                if b in self.DIGITS:
+                    want = b"<IP>"  # 1.2.3.45
+                elif b in self.WORD:
+                    want = b"<NUM>.<NUM>" + bytes([b])
+                else:
+                    want = b"<IP>" + bytes([b])
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, want)
+
+    def test_byte_after_the_port(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                got = fn(b"1.2.3.4:80" + bytes([b]))
+                if b in self.DIGITS or b not in self.WORD:
+                    want = b"<IP>" + (b"" if b in self.DIGITS else bytes([b]))
+                else:
+                    want = b"<IP>:<NUM>" + bytes([b])  # port given up
+                with self.subTest(normalizer=name, byte=b):
+                    self.assertEqual(got, want)
+
+
 class UuidSweep(unittest.TestCase):
     """Substitute every byte at every position of a valid UUID.
 

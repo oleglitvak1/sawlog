@@ -29,11 +29,11 @@ WANT_LOG = (
 )
 
 
-def run(*args, stdin=None):
+def run(*args, stdin=None, cwd=None):
     env = dict(os.environ, PYTHONPATH=str(PYDIR))
     return subprocess.run(
         [sys.executable, "-m", "sawlog_ref.analyzer", *args],
-        input=stdin, capture_output=True, cwd=tempfile.gettempdir(), env=env,
+        input=stdin, capture_output=True, cwd=cwd or tempfile.gettempdir(), env=env,
     )
 
 
@@ -74,8 +74,19 @@ class Cli(unittest.TestCase):
         r = run("--help")
         self.assertEqual(r.returncode, 0)
         text = " ".join(r.stdout.decode().split())
-        for part in ("[--normalizer", "re", "scan", "[--no-cache]", "[--out FILE]", "INPUT"):
+        for part in ("[--normalizer", "re", "scan", "[--no-cache]", "[--out FILE]"):
             self.assertIn(part, text)
+        self.assertTrue(text.startswith("usage: python -m sawlog_ref.analyzer "), text)
+        self.assertIn("INPUT", text.split())  # the whole word, not a longer one
+
+    def test_only_a_lone_dash_means_stdin(self):
+        # Paths that sort before "-" (a leading "+" or space, or nothing at all) are still paths.
+        for name in ("+in.log", " in.log"):
+            (Path(self.tmp.name) / name).write_bytes(LOG)
+            r = run(name, stdin=b"", cwd=self.tmp.name)
+            with self.subTest(path=name):
+                self.assertEqual((r.returncode, r.stdout), (0, self.want))
+        self.assertEqual(run("", stdin=b"", cwd=self.tmp.name).returncode, 2)
 
     def test_missing_input_exit_2(self):
         r = run(str(Path(self.tmp.name) / "nope.log"))
