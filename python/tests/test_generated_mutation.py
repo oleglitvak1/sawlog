@@ -516,6 +516,11 @@ class Ratchet(unittest.TestCase):
         self.assertEqual(gmc.ratchet({"a"}, {}, ledger, {"a": ("x = 1", 4)}), [])
         self.assertEqual(len(gmc.ratchet({"a"}, {}, ledger, {"a": ("x = 1", 8)})), 1)  # the column moved
         self.assertEqual(gmc.ratchet({"a"}, {}, {"a": {"id": "a", "reason": "r"}}, {"a": ("x = 2", 4)}), [])  # no fields recorded
+        # an old entry without a scope still matches the full record
+        self.assertEqual(gmc.ratchet({"a"}, {}, ledger, {"a": ("x = 1", 4, "f")}), [])
+        scoped = {"a": {"id": "a", "reason": "r", "line_text": "x = 1", "column": 4, "scope": "f"}}
+        self.assertEqual(gmc.ratchet({"a"}, {}, scoped, {"a": ("x = 1", 4, "f")}), [])
+        self.assertEqual(len(gmc.ratchet({"a"}, {}, scoped, {"a": ("x = 1", 4, "g")})), 1)  # same text, other function
 
     def test_error_result_fails(self):
         problems = gmc.ratchet({"a"}, self.res(a="error"), self.ledger())
@@ -811,6 +816,19 @@ class Rekey(unittest.TestCase):
         out = gmc.rekey(self.root, [F], self.ledger)
         self.assertIn("ambiguous 1,", out)
 
+    def test_a_chain_of_moves_through_a_refused_move_loses_no_entry(self):
+        (self.root / F).write_text("a = 1\nb = 1\nc = 1\n")
+        ms = {m.source_line: m for m in mg.generate(self.root, [F]) if m.operator == "int+1"}
+        self.write([{"id": ms["a = 1"].id, "reason": "about a"}, {"id": ms["b = 1"].id, "reason": "about b"},
+                    {"id": ms["c = 1"].id, "reason": "about c"}])
+        gmc.rekey(self.root, [F], self.ledger)
+        (self.root / F).write_text("c = 1\na = 1\n")  # b is gone; a moves onto b's id (refused); c onto a's id
+        out = gmc.rekey(self.root, [F], self.ledger)
+        self.assertEqual(sorted(e["reason"] for e in self.entries().values()), ["about a", "about b", "about c"])
+        self.assertIn("3 entries", out)
+        self.assertIn("refused 2", out)   # a's move, then c's (a stays where it is)
+        self.assertIn("unmatched 1", out)  # b, whose code is gone
+
     def test_an_entry_without_a_line_does_not_crash_rekey(self):
         m = self.mutant("int+1", "LIMIT = 3")
         self.write([{"id": m.id, "reason": "r"}])
@@ -992,6 +1010,15 @@ class EndToEnd(unittest.TestCase):
         out = gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60)
         self.assertEqual(out.exit_code(), 1)
         self.assertIn("code under this id changed", out.text)
+        # the same text under the same id but in another function is also caught
+        entries[0]["line_text"] = by[ids[0]].source_line
+        for e in entries:
+            e["scope"] = by[e["id"]].scope
+        ledger.write_text(json.dumps({"version": 1, "equivalents": entries}))
+        self.assertEqual(gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60).problems, [])
+        entries[0]["scope"] = "somewhere_else"
+        ledger.write_text(json.dumps({"version": 1, "equivalents": entries}))
+        self.assertEqual(gmc.check(self.root, [F], ledger, None, 0, jobs=4, timeout=60).exit_code(), 1)
 
     def test_filter_runs_only_matching_mutants_and_says_so(self):
         part = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, only="/int+1/")

@@ -82,11 +82,16 @@ def select(mutants, sample, seed):
     return sorted(random.Random(seed).sample(pool, sample), key=lambda m: (m.file, m.line, m.id))
 
 
+def _recorded(entry):
+    """The code an entry recorded under its id: line text, column and (if known) the scope."""
+    return tuple(entry[f] for f in ("line_text", "column", "scope") if f in entry)
+
+
 def ratchet(universe, results, ledger, texts=None):
     """Problems (a list of text lines) between the run's results and the ledger.
 
     universe: ids of every generated mutant.  results: {id: Result} of those that ran.
-    texts: {id: (source line, column)} of every generated mutant; an entry that recorded its
+    texts: {id: (source line, column, scope)} of every generated mutant; an entry that recorded its
     line text and column must still find the same code under its id.
     """
     problems = []
@@ -102,7 +107,7 @@ def ratchet(universe, results, ledger, texts=None):
             problems.append("stale ledger entry: %s no longer exists (the code changed: run --rekey to carry "
                             "reasons over to moved mutants, then re-triage what is left)" % mid)
         elif texts and "line_text" in ledger[mid] and "column" in ledger[mid] \
-                and (ledger[mid]["line_text"], ledger[mid]["column"]) != texts.get(mid):
+                and _recorded(ledger[mid]) != (texts.get(mid) or ())[:len(_recorded(ledger[mid]))]:
             problems.append("stale ledger entry: %s has other code under its id now (the code under this id changed: "
                             "re-triage, or run --rekey if lines only moved)" % mid)
         elif mid in results and results[mid].status == "killed":
@@ -157,14 +162,14 @@ def rekey(root, files, ledger_path):
                        lambda e: tuple(e[f] for f in _FIELDS))
     mut_groups = group(mutants, _fields_of)
     moves = []  # (entry, mutant, paired by line order)
-    ambiguous = 0
+    ambiguous = set()  # ids of entries left alone because the match was not unique
     for k, es in ent_groups.items():
         ms = sorted(mut_groups.get(k, []), key=lambda m: m.line)
         es = sorted(es, key=lambda e: e.get("line", 0))
         if len(es) == len(ms):
             pairs = [(e, m, len(es) > 1) for e, m in zip(es, ms, strict=True) if e["id"] != m.id]
             if len(es) > 1 and len({e["reason"] for e in es}) > 1:
-                ambiguous += len(pairs)  # identical-looking lines with different reasons: could swap
+                ambiguous.update(e["id"] for e, _, _ in pairs)  # identical-looking lines, different reasons: could swap
                 continue
         else:
             stale = [e for e in es if e["id"] not in by_id]
@@ -172,26 +177,34 @@ def rekey(root, files, ledger_path):
             if len(stale) == 1 and len(free) == 1:
                 pairs = [(stale[0], free[0], False)]
             else:
-                ambiguous += len(stale) if free else 0
+                if free:
+                    ambiguous.update(e["id"] for e in stale)
                 continue
         moves += pairs
     # A new id may equal the old id of an entry that moves too (fine: all moves apply at once) or of
-    # one that does not (refused: it would overwrite that entry).
-    moving = {e["id"] for e, _, _ in moves}
-    refused = sum(1 for _, m, _ in moves if m.id in entries and m.id not in moving)
-    moves = [mv for mv in moves if not (mv[1].id in entries and mv[1].id not in moving)]
+    # one that does not (refused: it would overwrite that entry).  A refused entry does not move, so
+    # that can refuse further moves: repeat until nothing changes.
+    refused = set()  # ids of entries whose move was refused
+    while True:
+        moving = {e["id"] for e, _, _ in moves}
+        bad = [mv for mv in moves if mv[1].id in entries and mv[1].id not in moving]
+        if not bad:
+            break
+        refused.update(e["id"] for e, _, _ in bad)
+        moves = [mv for mv in moves if mv not in bad]
     for e, _, _ in moves:
         entries.pop(e["id"])
     for e, m, _ in moves:
         e.update(id=m.id, line=m.line)
         entries[m.id] = e
     unmatched = sum(1 for mid, e in entries.items()
-                    if mid not in by_id or tuple(e.get(f) for f in _FIELDS) != _entry_key(by_id[mid]))
+                    if (mid not in by_id or tuple(e.get(f) for f in _FIELDS) != _entry_key(by_id[mid]))
+                    and mid not in ambiguous and mid not in refused)
     ordered = sorted(entries.values(), key=lambda e: (e.get("file", ""), e.get("line", 0), e["id"]))
     ledger_path.write_text(json.dumps({"version": 1, "equivalents": ordered}, indent=1) + "\n", encoding="utf-8")
     return "rekey: %d entries, rekeyed %d (%d by line order), ambiguous %d, unmatched %d, refused %d (the others " \
            "are left as they are: triage them by hand)" % (len(entries), len(moves), sum(1 for mv in moves if mv[2]),
-                                                              ambiguous, max(unmatched - ambiguous - refused, 0), refused)
+                                                              len(ambiguous), unmatched, len(refused))
 
 
 def _entry_key(m):
@@ -223,7 +236,7 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
         text = mc.format_report(report)
         return Outcome({}, [text], text, False, len(universe), len(ledger))
     results = {r.id: r for r in report.results}
-    problems = ratchet(universe, results, ledger, {m.id: (m.source_line, m.column) for m in everything})
+    problems = ratchet(universe, results, ledger, {m.id: (m.source_line, m.column, m.scope) for m in everything})
     by_id = {m.id: m for m in chosen}
     survivors = [r for r in report.results if r.status == "survived"]
     killed = sum(r.status == "killed" for r in report.results)
