@@ -1,0 +1,26 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 4 * * 1"   # Mondays 04:17 UTC: the deep fuzz run
+  workflow_dispatch:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.13"]   # the spec targets 3.10 or newer
+    env:
+      # 20000 cases per fuzz test normally; 200000 on the weekly schedule.
+      SAWLOG_FUZZ_N: ${{ github.event_name == 'schedule' && '200000' || '20000' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Unit tests (stdlib only)
+        working-directory: python
+        run: python -m unittest discover -s tests -t . -v

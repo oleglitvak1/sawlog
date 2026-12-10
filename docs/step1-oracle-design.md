@@ -1,6 +1,6 @@
 # Step 1 design: the Python oracle and the log generator
 
-Status: revised after two independent reviews by a different model (see `docs/errata.md`). Nothing in this document is implemented yet.
+Status: revised after two independent reviews by a different model (see `docs/errata.md`). Step 1a is implemented in `python/sawlog_ref/analyzer.py`: sections 2 to 5 and 7, except the report cache. The generator (section 6) and the cache are not implemented yet.
 
 This covers plan item 1 in `NOTES.md`: a plain Python log analyzer and a seeded generator of realistic logs. The analyzer is the speed yardstick and, more importantly, the correctness oracle. The Rust engine must give the same answers on the same bytes. So the rules below are a specification, and any behaviour not written here is a bug in this document, not a freedom for the implementer.
 

@@ -7,7 +7,8 @@ from pathlib import Path
 
 from sawlog_ref import analyzer
 
-N = int(os.environ.get("SAWLOG_FUZZ_N", "200000"))
+# Cases per fuzz test.  20000 kills every mutant tried; CI runs 200000 once a week.
+N = int(os.environ.get("SAWLOG_FUZZ_N", "20000"))
 
 ALPHABET = (b"0123456789abcdefABCDEF" b"xX./-:_+@%~gZ<> " b"\x80\xc3\xff\xe2")
 
