@@ -87,7 +87,7 @@ def changed_files(repo, base):
     merge_base = _git(repo, "merge-base", base, "HEAD").decode().strip()
     out = {}
     fields = _git(repo, "diff", "--name-status", "--no-renames", "-z", merge_base).split(b"\0")
-    for status, path in zip(fields[0::2], fields[1::2]):
+    for status, path in zip(fields[0::2], fields[1::2], strict=False):
         out[path.decode("utf-8", "surrogateescape")] = status.decode()[0]
     for path in _git(repo, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
         if path:
