@@ -13,7 +13,7 @@ The working agreements and the proof method in `NOTES.md` apply. In addition:
 - Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py` (it replays hand-written mutants of `sawlog_ref`) when the generated check below cannot express it: as a mutant (a new test kills it), or as equivalent with a one-line reason. The tools themselves (`scripts/`, `python/tests/mutation_check.py`) are not replayable that way: mutate them by hand and keep the tests that kill the mutants. A survivor that is not equivalent is a test gap, so fix it.
 - Generated mutants: `python/tests/generated_mutation_check.py` explores the mutant space of `sawlog_ref` by machine. Every survivor is either killed by a test or listed in `python/tests/mutation_equivalents.json` with a one-line reason; never hide a real gap in that ledger. How to fix and review survivors is in the `pr-review-loop` skill.
 - A fuzz generator is not trusted until a mutation check shows it catches the bug class it exists for.
-- CI runs `python3 -m tests.mutation_check` (from `python/`, replays the catalogue), `python3 -m tests.generated_mutation_check --sample N --seed S` (generated mutants against the ledger; the full run is weekly and on demand) and `scripts/check_rules.py` (em dashes in changed markdown, model names in files, `placeholder/`). Run all three before opening the PR; run the generated check in full when the code or tests changed.
+- CI runs the same checks as that script, except that the generated mutants run as a seeded sample on pull requests (seed = PR number) and in full weekly and on demand. Run the generated check in full when the code or tests changed.
 - If the same bug survives two attempts, stop and ask.
 - Record your own mistakes and which check caught them in `docs/errata.md` as a proposed entry.
 
@@ -22,7 +22,7 @@ The working agreements and the proof method in `NOTES.md` apply. In addition:
 When the work for the session is finished and the tests pass, do all of this without waiting to be asked. This standing instruction replaces the older "commit and push only when asked" rule, but only for this process, and only on the session's `claude/...` branch. Never push to `main`, never force-push, and never merge on your own initiative.
 
 0. Before anything else, fetch `origin`. If the branch your work is stacked on has been merged or deleted, merge `origin/main` into the session branch and plan to retarget the PR to `main`.
-1. Run `scripts/check_all.sh` (with the base branch as its argument) and the full generated check when code or tests changed, and show the result.
+1. Run `scripts/check_all.sh` (with `origin/<base branch>` as its argument) and the full generated check when code or tests changed, and show the result.
 2. Commit on the session branch and push it.
 3. Open a pull request against `main` (or the branch the owner names, for a stacked PR). Fill in a summary, how it was tested, and any spec questions or errata proposals.
 4. Run the review loop below.
