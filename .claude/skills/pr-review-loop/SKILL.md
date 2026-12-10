@@ -5,7 +5,7 @@ description: Review loop for a Sawlog pull request. Spawns a fresh reviewer sub-
 
 # PR review loop
 
-Preconditions: the tests and the two CI checks named in `CLAUDE.md` pass, work is committed and pushed on the session branch, a PR is open against its base branch (`main` unless the owner stacked it).
+Preconditions: the tests and the CI checks named in `CLAUDE.md` pass, work is committed and pushed on the session branch, a PR is open against its base branch (`main` unless the owner stacked it).
 
 ## Each round
 
@@ -16,7 +16,7 @@ Preconditions: the tests and the two CI checks named in `CLAUDE.md` pass, work i
    - If it is a surviving mutant: write the test that kills it, then, if it is a mutant of `sawlog_ref`, add it to the catalogue (rules in `CLAUDE.md`). A suspected equivalent goes in the equivalent list only after you have checked it yourself.
    - If it says the spec is wrong or ambiguous: do not change the spec. Stop the loop and tell the owner.
    - If you disagree: keep a one-line reason for the final report.
-3. Run the whole suite and the two CI checks, commit with a message that names the findings fixed, push to the same branch.
+3. Run the whole suite and the CI checks, commit with a message that names the findings fixed, push to the same branch.
 4. Go back to step 1 with a fresh reviewer, and mention in the prompt which findings were fixed or declined so it checks them instead of rediscovering them.
 
 ## Stop conditions
@@ -29,7 +29,7 @@ Preconditions: the tests and the two CI checks named in `CLAUDE.md` pass, work i
 >
 > Spec: <spec files>. The spec is authoritative and is not under review here. If you think the spec itself is wrong or ambiguous, say so separately under "Spec questions".
 >
-> Check: (1) behaviour against the spec, line by line, by running small experiments rather than only reading; (2) whether each test follows the testing rules in `CLAUDE.md` (independent expected values); (3) gaps in tests, found by mutation: read `python/tests/mutant_catalogue.py` first, then try only NEW mutants, meaning deliberate bugs in the changed code that are not in the catalogue, by editing a copy of the tree under /tmp and running the suite there. Report every mutant that survives (what you changed and the test run that stayed green), and list the ones you suspect are equivalent separately under "Suspected equivalent", with your reason, so the author can add them to the catalogue; (4) the repo rules in `CLAUDE.md`, including no real log data, no benchmark timings from a sandbox, and nothing under `placeholder/` touched; (5) clarity of code and docs.
+> Check: (1) behaviour against the spec, line by line, by running small experiments rather than only reading; (2) whether each test follows the testing rules in `CLAUDE.md` (independent expected values); (3) gaps in tests, found by mutation: read `python/tests/mutant_catalogue.py` and `python/tests/mutation_ledger.json` first (the generated mutants already cover the operators listed in `python/tests/mutation_generate.py`), then try only NEW mutants, meaning deliberate bugs in the changed code that are not in the catalogue, by editing a copy of the tree under /tmp and running the suite there. Report every mutant that survives (what you changed and the test run that stayed green), and list the ones you suspect are equivalent separately under "Suspected equivalent", with your reason, so the author can add them to the catalogue; (4) the repo rules in `CLAUDE.md`, including no real log data, no benchmark timings from a sandbox, and nothing under `placeholder/` touched; (5) clarity of code and docs.
 >
 > Put any scratch scripts under /tmp, never in the repo. Run the checks yourself and report the results: the python suite (`cd python && python3 -m unittest discover -s tests -t .`), the script tests (`python3 -m unittest discover -s scripts`), `python3 scripts/check_rules.py origin/<base>` and the mutation check (`cd python && python3 -m tests.mutation_check`). Report findings grouped as Blocker, Should fix, Nit, each with file and line, what is wrong, and a concrete way to reproduce it. Do not pad: if something is fine, do not mention it. <Earlier rounds: list of fixed and declined findings, to be re-checked.>
 >

@@ -52,6 +52,12 @@ class Operators(unittest.TestCase):
         self.assertIn(("n < LIMIT and flag", "(n < LIMIT)"), got)
         self.assertIn(("n < LIMIT and flag", "(flag)"), got)
 
+    def test_membership_and_identity_tests_are_negated(self):
+        src = "def f(x, y):\n    return x in y, x is y, x not in y, x is not y\n"
+        got = {(m.original, m.replacement) for m in mg.generate(src, "t.py") if m.op == "cmp"}
+        self.assertEqual(got, {("x in y", "(x not in y)"), ("x is y", "(x is not y)"),
+                               ("x not in y", "(x in y)"), ("x is not y", "(x is y)")})
+
     def test_guards_forced_true_and_false(self):
         got = by_op(self.muts, "guard")
         self.assertIn(("n < LIMIT and flag", "True"), got)
@@ -92,6 +98,19 @@ class Operators(unittest.TestCase):
         for already_inside in (b"g", b"x"):  # letters are inside [a-z]
             self.assertNotIn(rb"(?<![a-z%s])x{2,3}[0-9]?(?:-y)?[ab]" % already_inside, widened)
         self.assertIn(rb"(?<![a-z_])x{2,3}[0-9]?(?:-y)?[ab]", widened)  # _ is not in [a-z]
+
+    def test_regex_classes_are_narrowed_at_range_ends_singletons_and_the_middle(self):
+        got = self.patterns("re-narrow")
+        tail = rb"x{2,3}[0-9]?(?:-y)?[ab]"
+        for want in (rb"(?<![b-z])" + tail, rb"(?<![a-y])" + tail,           # range ends of [a-z]
+                     rb"(?<![a-ln-z])" + tail,                                # the middle byte (m) removed
+                     rb"(?<![a-z])x{2,3}[1-9]?(?:-y)?[ab]", rb"(?<![a-z])x{2,3}[0-8]?(?:-y)?[ab]",
+                     rb"(?<![a-z])x{2,3}[0-9]?(?:-y)?[b]", rb"(?<![a-z])x{2,3}[0-9]?(?:-y)?[a]"):  # singletons
+            self.assertIn(want, got)
+
+    def test_negated_classes_are_not_narrowed(self):
+        src = 'import re\nR = re.compile(rb"[^ab]c")\n'
+        self.assertEqual([m for m in mg.generate(src) if m.op == "re-narrow"], [])
 
     def test_every_mutant_compiles_and_changes_the_source(self):
         for m in self.muts:
@@ -190,6 +209,11 @@ class Ratchet(unittest.TestCase):
         self.assertFalse(rep.full)
         with self.assertRaises(ValueError):
             self.run_gen([], only=["nosuchid"])
+
+    def test_sample_must_be_positive_and_the_seed_is_reported(self):
+        with self.assertRaises(ValueError):
+            self.run_gen([], sample=0)
+        self.assertIn("seed 7", mg.format_report(self.run_gen([], sample=4, seed=7)))
 
     def test_sampling_is_deterministic_by_seed(self):
         a = [r.id for r in self.run_gen([], sample=6, seed=7).results]

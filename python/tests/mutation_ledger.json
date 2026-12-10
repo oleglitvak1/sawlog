@@ -1,15 +1,20 @@
 [
  {
   "id": "09504b4444",
-  "line": 323,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
   "reason": "equivalent: a line of exactly 25 bytes (timestamp and space) has no room for a level, so it is unparsed whichever way this length check goes"
  },
  {
+  "id": "0a5c025b3e",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "0c86e8f462",
-  "line": 20,
   "op": "int+1",
   "original": "256",
   "replacement": "257",
@@ -17,7 +22,6 @@
  },
  {
   "id": "0eefb798ff",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -25,7 +29,6 @@
  },
  {
   "id": "1152d72c67",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([90])",
@@ -33,7 +36,6 @@
  },
  {
   "id": "144c37b2cd",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([46])",
@@ -41,7 +43,6 @@
  },
  {
   "id": "15aad14bd9",
-  "line": 132,
   "op": "int-1",
   "original": "1",
   "replacement": "0",
@@ -49,7 +50,6 @@
  },
  {
   "id": "1680e2b463",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F.]{7,64",
@@ -57,7 +57,6 @@
  },
  {
   "id": "184a408196",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-Fx]{7,64",
@@ -65,15 +64,20 @@
  },
  {
   "id": "1f263b43d3",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-FZ]{7,64",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "1f462699b1",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "1f48d0c58f",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -81,15 +85,20 @@
  },
  {
   "id": "1f99a18757",
-  "line": 146,
   "op": "int-1",
   "original": "1",
   "replacement": "0",
   "reason": "equivalent: -1 is only a failure marker; every caller tests e > 0, so 0 and -2 fail the same way"
  },
  {
+  "id": "2274242691",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Ya-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "227f95360f",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F_]{7,64",
@@ -97,23 +106,34 @@
  },
  {
   "id": "241f0e7947",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
+ },
+ {
+  "id": "283ca1c084",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![B-Za-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
  },
  {
   "id": "2a70df0aab",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "2bba2aafa9",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "2e3e43abc0",
-  "line": 62,
   "op": "bool",
   "original": "(c == SLASH or c == DOT) and _start_ok(s, i) and (i == 0 or ",
   "replacement": "(_start_ok(s, i) and (i == 0 or s[i - 1] != SLASH))",
@@ -121,23 +141,34 @@
  },
  {
   "id": "2eeec9f9de",
-  "line": 185,
   "op": "int-1",
   "original": "1",
   "replacement": "0",
   "reason": "equivalent: -1 is only a failure marker; every caller tests e > 0, so 0 and -2 fail the same way"
  },
  {
+  "id": "2fcead149d",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "3267f0cb8e",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "329d629c91",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-l",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "32ae78a8cd",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([103])",
@@ -145,7 +176,6 @@
  },
  {
   "id": "33f5792206",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -153,7 +183,6 @@
  },
  {
   "id": "38b222cfbd",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([58])",
@@ -161,7 +190,6 @@
  },
  {
   "id": "3b65f85bdd",
-  "line": 323,
   "op": "cmp",
   "original": "len(line) < _TS_LEN + 1",
   "replacement": "(len(line) <= _TS_LEN + 1)",
@@ -169,7 +197,6 @@
  },
  {
   "id": "3e4d0b691d",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([32])",
@@ -177,7 +204,6 @@
  },
  {
   "id": "3ecef079fe",
-  "line": 449,
   "op": "guard",
   "original": "isinstance(v, dict)",
   "replacement": "True",
@@ -185,7 +211,6 @@
  },
  {
   "id": "3f352cc44d",
-  "line": 424,
   "op": "cmp",
   "original": "cp > 0xFFFF",
   "replacement": "(cp >= 0xFFFF)",
@@ -193,7 +218,6 @@
  },
  {
   "id": "443921685e",
-  "line": 132,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
@@ -201,7 +225,6 @@
  },
  {
   "id": "44afb6fd18",
-  "line": 195,
   "op": "int-1",
   "original": "0",
   "replacement": "(-1)",
@@ -209,7 +232,6 @@
  },
  {
   "id": "453a41bc10",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -217,7 +239,6 @@
  },
  {
   "id": "46020a8b96",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-Fg]{7,64",
@@ -225,7 +246,6 @@
  },
  {
   "id": "46f09c78b0",
-  "line": 424,
   "op": "int-1",
   "original": "0xFFFF",
   "replacement": "65534",
@@ -233,7 +253,6 @@
  },
  {
   "id": "4812a67b52",
-  "line": 169,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
@@ -241,7 +260,6 @@
  },
  {
   "id": "4e9e3e6f32",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F ]{7,64",
@@ -249,7 +267,6 @@
  },
  {
   "id": "53706a969c",
-  "line": 422,
   "op": "int-1",
   "original": "0x80",
   "replacement": "127",
@@ -257,7 +274,6 @@
  },
  {
   "id": "561ca4c208",
-  "line": 156,
   "op": "cmp",
   "original": "e > 0",
   "replacement": "(e >= 0)",
@@ -265,7 +281,6 @@
  },
  {
   "id": "57f97c582f",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([120])",
@@ -273,7 +288,6 @@
  },
  {
   "id": "597b68c51d",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -281,7 +295,6 @@
  },
  {
   "id": "5c44ede97e",
-  "line": 253,
   "op": "re-quant",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{6,64}",
@@ -289,7 +302,6 @@
  },
  {
   "id": "5e9defb2d3",
-  "line": 154,
   "op": "bool",
   "original": "IS_DIGIT[s[i]] and _start_ok(s, i)",
   "replacement": "(_start_ok(s, i))",
@@ -297,7 +309,6 @@
  },
  {
   "id": "6387b05a97",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -305,7 +316,6 @@
  },
  {
   "id": "6670e52158",
-  "line": 253,
   "op": "re-look",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -313,7 +323,6 @@
  },
  {
   "id": "66b144de60",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -321,15 +330,34 @@
  },
  {
   "id": "6cd7fff336",
-  "line": 195,
   "op": "int+1",
   "original": "0",
   "replacement": "1",
   "reason": "equivalent: a match end is at least 3 (HEX) or 7 (IP) and failure is negative, so the threshold 0, 1 or -1 gives the same answer"
  },
  {
+  "id": "6eefb64b31",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
+  "id": "71d5cb9bba",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
+  "id": "727c7d9fb9",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "75100ce2c3",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -337,7 +365,6 @@
  },
  {
   "id": "7629372dde",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F:]{7,64",
@@ -345,7 +372,6 @@
  },
  {
   "id": "7940b09c79",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -353,7 +379,6 @@
  },
  {
   "id": "794a8e1122",
-  "line": 138,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
@@ -361,7 +386,6 @@
  },
  {
   "id": "7c243f0996",
-  "line": 253,
   "op": "re-quant",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,65}",
@@ -369,7 +393,6 @@
  },
  {
   "id": "7ccd0fcbd1",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([45])",
@@ -377,15 +400,20 @@
  },
  {
   "id": "7ce7db7d6c",
-  "line": 193,
   "op": "bool",
   "original": "IS_HEX[s[i]] and _start_ok(s, i)",
   "replacement": "(_start_ok(s, i))",
   "reason": "equivalent: the dropped condition is a prefilter; at the skipped positions the following check fails anyway"
  },
  {
+  "id": "8b4a81478a",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "927678df05",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -393,7 +421,6 @@
  },
  {
   "id": "951d4ddebd",
-  "line": 195,
   "op": "cmp",
   "original": "e > 0",
   "replacement": "(e >= 0)",
@@ -401,7 +428,6 @@
  },
  {
   "id": "98d721a6b4",
-  "line": 253,
   "op": "re-look",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]*[0-9]",
@@ -409,15 +435,34 @@
  },
  {
   "id": "9cc20f3517",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([47])",
   "reason": "equivalent: IS_HEXLETTER is only read for bytes of a run already made of hex digits, so an extra non-hex member is never looked up"
  },
  {
+  "id": "9d10a1e200",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
+  "id": "b2dbf7eaf5",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-LN-Z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
+  "id": "b43325d0e1",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "b60c876036",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F\\\\-]{7,",
@@ -425,7 +470,6 @@
  },
  {
   "id": "b7903fa590",
-  "line": 185,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
@@ -433,7 +477,6 @@
  },
  {
   "id": "bf3f501936",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([95])",
@@ -441,7 +484,6 @@
  },
  {
   "id": "c331dead33",
-  "line": 253,
   "op": "re-opt",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -449,7 +491,6 @@
  },
  {
   "id": "c3fa8cb8f5",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -457,7 +498,6 @@
  },
  {
   "id": "c70ae35ba9",
-  "line": 34,
   "op": "table+",
   "original": "b\"abcdefABCDEF\"",
   "replacement": "(b\"abcdefABCDEF\") + bytes([128])",
@@ -465,23 +505,34 @@
  },
  {
   "id": "c96a85222c",
-  "line": 109,
   "op": "bool",
   "original": "IS_HEX[s[i]] and _start_ok(s, i) and _uuid_at(s, i)",
   "replacement": "(_start_ok(s, i) and _uuid_at(s, i))",
   "reason": "equivalent: the dropped condition is a prefilter; at the skipped positions the following check fails anyway"
  },
  {
+  "id": "ca1b2a62ac",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Zb-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "ca6158162f",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "cc1c9533c4",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-y",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "d188762ea8",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F\\x80]{7",
@@ -489,7 +540,6 @@
  },
  {
   "id": "d713fd5d60",
-  "line": 156,
   "op": "int+1",
   "original": "0",
   "replacement": "1",
@@ -497,7 +547,6 @@
  },
  {
   "id": "d9c3801afc",
-  "line": 156,
   "op": "int-1",
   "original": "0",
   "replacement": "(-1)",
@@ -505,7 +554,6 @@
  },
  {
   "id": "da4a4e4d79",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -513,15 +561,20 @@
  },
  {
   "id": "db550a6e53",
-  "line": 509,
   "op": "const",
   "original": "\"sawlog_ref.analyzer: %s\"",
   "replacement": "'sawlog_ref.analyzer: %sX'",
   "reason": "equivalent: the wording of the error text is not specified, only that something is written to stderr"
  },
  {
+  "id": "dd055ebcdb",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: the word class inside the first lookahead of the HEX pattern narrowed; the final boundary check repeats it, so no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "dfd66c4248",
-  "line": 253,
   "op": "re-quant",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -529,7 +582,6 @@
  },
  {
   "id": "e43014b073",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -537,7 +589,6 @@
  },
  {
   "id": "e8137bd83c",
-  "line": 169,
   "op": "const",
   "original": "b\"xX\"",
   "replacement": "b'xXX'",
@@ -545,7 +596,6 @@
  },
  {
   "id": "ecfc5d4285",
-  "line": 146,
   "op": "int+1",
   "original": "1",
   "replacement": "2",
@@ -553,7 +603,6 @@
  },
  {
   "id": "ed2879b268",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F/]{7,64",
@@ -561,7 +610,6 @@
  },
  {
   "id": "f087b713c7",
-  "line": 253,
   "op": "re-opt",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -569,7 +617,6 @@
  },
  {
   "id": "f143771555",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -577,15 +624,20 @@
  },
  {
   "id": "f2e077665c",
-  "line": 138,
   "op": "int-1",
   "original": "1",
   "replacement": "0",
   "reason": "equivalent: -1 is only a failure marker; every caller tests e > 0, so 0 and -2 fail the same way"
  },
  {
+  "id": "f521016215",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "f5832665a8",
-  "line": 459,
   "op": "const",
   "original": "\"cannot encode %r\"",
   "replacement": "'cannot encode %rX'",
@@ -593,15 +645,20 @@
  },
  {
   "id": "f6163b6105",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
   "reason": "equivalent: a byte added to a class of the HEX pattern that the first lookahead already confines to a pure hex run followed by a non-word byte, so no match changes (checked on every string up to length 9)"
  },
  {
+  "id": "f6ee86e58d",
+  "op": "re-narrow",
+  "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
+  "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}(?![A-Za-z",
+  "reason": "equivalent: a hex class that only scans toward the digit or letter class that follows it, which still matches the narrowed byte, or a class inside the redundant first lookahead; no match changes (checked on 400k random hex-heavy strings and every byte at every position of valid tokens)"
+ },
+ {
   "id": "f73b1725f0",
-  "line": 377,
   "op": "int-1",
   "original": "1",
   "replacement": "0",
@@ -609,7 +666,6 @@
  },
  {
   "id": "fe22a4f258",
-  "line": 253,
   "op": "re-quant",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",
@@ -617,7 +673,6 @@
  },
  {
   "id": "ff6fb33a69",
-  "line": 253,
   "op": "re-class",
   "original": "_NOT_WORD_BEFORE     + rb\"(?:0[xX][\" + _H + rb\"]+\"     + rb\"",
   "replacement": "b'(?<![A-Za-z0-9_])(?:0[xX][0-9a-fA-F]+|(?=[0-9a-fA-F]{7,64}",

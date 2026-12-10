@@ -72,13 +72,16 @@ jobs:
 
   generated-mutants:
     # Machine-generated mutants of the analyzer (python/tests/mutation_generate.py), ratcheted against
-    # python/tests/mutation_ledger.json. A pull request runs a small sample (a different one each run);
-    # the weekly schedule and a manual dispatch run every mutant, which takes a long time.
+    # python/tests/mutation_ledger.json. A pull request that changes python/sawlog_ref/ runs every mutant;
+    # any other pull request runs a small sample (a different one each run). The weekly schedule and a
+    # manual dispatch run every mutant.
     if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # to see whether the pull request touches the analyzer
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
@@ -87,8 +90,13 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           RUN_NUMBER: ${{ github.run_number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
-          if [ "$EVENT" = "pull_request" ]; then
+          sample=0
+          if [ "$EVENT" = "pull_request" ] && git diff --quiet "origin/$BASE_REF...HEAD" -- sawlog_ref; then
+            sample=1   # the analyzer is untouched: a sample is enough
+          fi
+          if [ "$sample" = 1 ]; then
             python -m tests.mutation_generate --sample 60 --seed "$RUN_NUMBER"
           else
             python -m tests.mutation_generate

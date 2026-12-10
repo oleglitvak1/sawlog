@@ -4,7 +4,7 @@
 
 Operators (ast plus text edits on the analyzer source):
   int+1 int-1   integer literals
-  cmp           comparison operators moved to the neighbouring boundary or negated
+  cmp           comparison operators moved to the neighbouring boundary or negated (in, is too)
   bool          and/or swapped, or one operand dropped
   guard         each if/while/ternary condition forced True or False
   table- table+ byte-class tables (IS_*): each member removed, probe bytes added
@@ -12,7 +12,9 @@ Operators (ast plus text edits on the analyzer source):
   re-class      regex character classes widened by each probe byte
   re-look       each lookaround removed
   re-opt        optional "?" removed, or added after a class or group
-  const         string and bytes constants in the code changed (docstrings excluded)
+  re-narrow     regex character classes narrowed: a range end, a singleton or the middle byte removed
+  const         string and bytes constants in the code changed (docstrings and the argparse setup in
+                _build_parser excluded: its help text and option names are interface, not logic)
 
 Each mutant runs in a temp copy through tests/mutation_check.py (failfast, parallel, default
 fuzz N).  A survivor must be listed in tests/mutation_ledger.json with a reason (equivalent: no
@@ -20,7 +22,10 @@ test can tell it from the original), otherwise the run fails.  The ledger is a r
 fails on an entry that is now killed, or (full runs only) one that no longer exists.  A survivor
 that is a real gap gets a test that kills the whole family (a sweep or table rows), not just the
 instance.  Mutant ids hash the file, the enclosing function, the operator and the changed text
-(not the line number), so edits elsewhere in the file do not invalidate the ledger.
+(not the line number), plus the position among identical mutants in that function, so edits
+elsewhere in the file do not invalidate the ledger.  Adding another identical change in the same function
+(a fourth `return -1` among three) can shift which one an id names; that shows up as an unknown survivor
+or a stale entry, never as a silent pass.
 """
 import argparse
 import ast
@@ -167,7 +172,7 @@ class _Generator(ast.NodeVisitor):
             self.add(node, "int+1", self.num(v + 1))
             self.add(node, "int-1", self.num(v - 1))
         elif isinstance(v, (str, bytes)) and id(node) not in self.docstrings \
-                and self.scope[0:2][-1] not in _SKIP_CONST_SCOPES and not any(s in _SKIP_CONST_SCOPES for s in self.scope):
+                and not any(s in _SKIP_CONST_SCOPES for s in self.scope):
             self.add(node, "const", repr(v + ("X" if isinstance(v, str) else b"X")))
 
     @staticmethod
@@ -175,14 +180,14 @@ class _Generator(ast.NodeVisitor):
         return "(%d)" % n if n < 0 else str(n)
 
     def visit_Compare(self, node):
-        flips = {ast.Lt: (("<=", "<="), (">=", ">=")), ast.LtE: (("<", "<"), (">", ">")),
-                 ast.Gt: ((">=", ">="), ("<=", "<=")), ast.GtE: ((">", ">"), ("<", "<")),
-                 ast.Eq: (("!=", "!="),), ast.NotEq: (("==", "=="),)}
+        flips = {ast.Lt: ("<=", ">="), ast.LtE: ("<", ">"), ast.Gt: (">=", "<="), ast.GtE: (">", "<"),
+                 ast.Eq: ("!=",), ast.NotEq: ("==",), ast.In: ("not in",), ast.NotIn: ("in",),
+                 ast.Is: ("is not",), ast.IsNot: ("is",)}
         names = {ast.Lt: "<", ast.LtE: "<=", ast.Gt: ">", ast.GtE: ">=", ast.Eq: "==", ast.NotEq: "!=",
                  ast.In: "in", ast.NotIn: "not in", ast.Is: "is", ast.IsNot: "is not"}
         operands = [node.left] + node.comparators
         for i, op in enumerate(node.ops):
-            for new, _ in flips.get(type(op), ()):
+            for new in flips.get(type(op), ()):
                 ops = [names[type(o)] for o in node.ops]
                 ops[i] = new
                 parts = [self.wrapped(operands[0], True)]
@@ -282,6 +287,57 @@ def _scan(p):
     return classes, groups, quants, qmarks
 
 
+def _class_items(body):
+    """Parse a class body into (lo, hi) byte ranges, or None if it uses anything but plain bytes."""
+    items, i, n = [], 0, len(body)
+
+    def token(i):
+        if body[i] == 0x5C:
+            if i + 1 >= n or chr(body[i + 1]).isalnum():
+                return None, i
+            return body[i + 1], i + 2
+        return body[i], i + 1
+
+    while i < n:
+        lo, i = token(i)
+        if lo is None:
+            return None
+        hi = lo
+        if i + 1 < n and body[i] == 0x2D:
+            hi, i = token(i + 1)
+            if hi is None:
+                return None
+        items.append((lo, hi))
+    return items
+
+
+def _lit(b):
+    return bytes([b]) if chr(b).isascii() and chr(b).isalnum() else b"\\x%02x" % b
+
+
+def _render(items):
+    return b"".join(_lit(lo) + ((b"-" + _lit(hi)) if hi > lo else b"") for lo, hi in items)
+
+
+def _narrowed(p, a, close):
+    """Classes with one item shortened at an end, one singleton dropped, or a range split in the middle."""
+    if p[a + 1:a + 2] == b"^":
+        return
+    items = _class_items(p[a + 1:close])
+    if not items:
+        return
+    for k, (lo, hi) in enumerate(items):
+        if lo == hi:
+            repl = [[]]
+        else:
+            repl = [[(lo + 1, hi)], [(lo, hi - 1)]]
+            if hi - lo >= 2:
+                mid = (lo + hi) // 2
+                repl.append([(lo, mid - 1)] + ([(mid + 1, hi)] if mid < hi else []))
+        for r in repl:
+            yield p[:a + 1] + _render(items[:k] + r + items[k + 1:]) + p[close:]
+
+
 def _regex_mutants(p):
     classes, groups, quants, qmarks = _scan(p)
     for m in quants:
@@ -304,6 +360,9 @@ def _regex_mutants(p):
                 continue  # the class already matches this byte, so widening cannot change anything
             lit = b"\\" + bytes([probe]) if probe in b"-" else bytes([probe])
             yield "re-class", p[:close] + lit + p[close:]
+    for a, close in classes:
+        for new in _narrowed(p, a, close):
+            yield "re-narrow", new
     for a, b in groups:
         if p[a:a + 4] in (b"(?<!", b"(?<=") or p[a:a + 3] in (b"(?!", b"(?="):
             yield "re-look", p[:a] + p[b:]
@@ -358,6 +417,7 @@ class GenReport:
     baseline_ok: bool = True
     baseline_detail: str = ""
     full: bool = True
+    seed: object = None  # the sample seed, printed so a failing sample can be reproduced
     unknown: list = dataclasses.field(default_factory=list)  # results: survivors not in the ledger
     stale: list = dataclasses.field(default_factory=list)    # ids: in the ledger but now killed
     missing: list = dataclasses.field(default_factory=list)  # ids: in the ledger, no such mutant (full runs)
@@ -371,6 +431,8 @@ class GenReport:
 def evaluate_generated(root, file, ledger_path, sample=None, seed=0, jobs=None, timeout=30, cmd=mc.DEFAULT_CMD,
                        progress=None, only=None):
     root = Path(root)
+    if sample is not None and sample < 1:
+        raise ValueError("--sample must be at least 1")
     mutants = generate((root / file).read_text(encoding="utf-8"), file)
     by_id = {m.id: m for m in mutants}
     ledger = load_ledger(ledger_path)
@@ -384,7 +446,7 @@ def evaluate_generated(root, file, ledger_path, sample=None, seed=0, jobs=None, 
         chosen = sorted(random.Random(seed).sample(chosen, sample), key=lambda m: m.id)
     rep = mc.evaluate(root, chosen, [], cmd, jobs, timeout, progress)
     full = len(chosen) == len(mutants)
-    out = GenReport(rep.results, by_id, rep.baseline_ok, rep.baseline_detail, full)
+    out = GenReport(rep.results, by_id, rep.baseline_ok, rep.baseline_detail, full, seed=seed if sample else None)
     for r in rep.results:
         if r.status == "error":
             out.errors.append(r)
@@ -413,9 +475,11 @@ def format_report(rep, show_killed=False):
         lines.append("MISSING MUTANT for ledger entry %s: the code changed, remove or redo the entry" % i)
     killed = sum(r.status == "killed" for r in rep.results)
     survived = sum(r.status == "survived" for r in rep.results)
+    timeouts = sum(r.status == "killed" and r.detail.startswith("timeout") for r in rep.results)
     lines.append("")
-    lines.append("%d mutants run (%s): %d killed, %d survived (%d unknown), %d errors"
-                 % (len(rep.results), "full" if rep.full else "sample", killed, survived,
+    lines.append("%d mutants run (%s%s): %d killed (%d by timeout), %d survived (%d unknown), %d errors"
+                 % (len(rep.results), "full" if rep.full else "sample",
+                    "" if rep.seed is None else ", seed %s" % rep.seed, killed, timeouts, survived,
                     len(rep.unknown), len(rep.errors)))
     problems = len(rep.unknown) + len(rep.stale) + len(rep.missing) + len(rep.errors)
     lines.append("FAIL: %d problem(s)" % problems if problems else "OK")
@@ -446,8 +510,12 @@ def main(argv=None, root=None, file=DEFAULT_FILE, ledger=DEFAULT_LEDGER):
         if done % 100 == 0 or done == total:
             print("  ... %d/%d mutants done (%.0fs)" % (done, total, time.monotonic() - t0), file=sys.stderr, flush=True)
 
-    rep = evaluate_generated(root, file, ledger, args.sample, args.seed, args.jobs, args.timeout, progress=progress,
-                            only=args.only.split(",") if args.only else None)
+    try:
+        rep = evaluate_generated(root, file, ledger, args.sample, args.seed, args.jobs, args.timeout,
+                                 progress=progress, only=args.only.split(",") if args.only else None)
+    except ValueError as e:
+        print("mutation_generate: %s" % e, file=sys.stderr)
+        return 2
     print(format_report(rep))
     print("(wall time %.0fs)" % (time.monotonic() - t0))
     return rep.exit_code()

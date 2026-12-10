@@ -304,5 +304,74 @@ class IpSweep(unittest.TestCase):
                         self.assertEqual(before, b"<PATH>" if b == 0x2F else bytes([b]) + b"<IP>")
 
 
+class BoundarySweep(unittest.TestCase):
+    """The byte before and after a PATH, UUID or HEX token, over all 256 values (spec section 4).
+
+    A boundary is the start or end of the text or a non-word byte, so a word byte next to a token
+    stops it matching.  Exceptions that come from the other rules: a path byte after a path extends
+    it, '/' or '.' right before a path make it start earlier, a hex digit next to a bare hex run
+    extends the run, and '/' before anything that is not a path makes a path of it.
+    """
+
+    WORD = set(b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")
+    PATH_BYTES = WORD | set(b"./-+@%~")
+    HEX_DIGITS = set(b"0123456789abcdefABCDEF")
+    UUID = b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b"
+
+    def test_path(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                c = bytes([b])
+                with self.subTest(normalizer=name, byte=b):
+                    after = fn(b"/var/x" + c)
+                    self.assertEqual(after, b"<PATH>" if b in self.PATH_BYTES else b"<PATH>" + c)
+                    before = fn(c + b"/var/x")
+                    if b in self.WORD:
+                        self.assertNotIn(b"<PATH>", before)
+                    elif b in b"./":          # "./var/x" and "//var/x" are one path
+                        self.assertEqual(before, b"<PATH>")
+                    else:
+                        self.assertEqual(before, c + b"<PATH>")
+
+    def test_uuid(self):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                c = bytes([b])
+                with self.subTest(normalizer=name, byte=b):
+                    before, after = fn(c + self.UUID), fn(self.UUID + c)
+                    if b in self.WORD:
+                        self.assertNotIn(b"<UUID>", before)
+                        self.assertNotIn(b"<UUID>", after)
+                    else:
+                        self.assertEqual(after, b"<UUID>" + c)
+                        self.assertEqual(before, b"<PATH>" if b == 0x2F else c + b"<UUID>")
+
+    def check_hex(self, token):
+        for name, fn in NORMALIZERS.items():
+            for b in range(256):
+                c = bytes([b])
+                with self.subTest(normalizer=name, byte=b, token=token):
+                    before, after = fn(c + token), fn(token + c)
+                    if b in self.WORD:
+                        if b in self.HEX_DIGITS and token[:2] != b"0x":   # the bare run just gets longer
+                            self.assertEqual(before, b"<HEX>")
+                            self.assertEqual(after, b"<HEX>")
+                        elif b in self.HEX_DIGITS:                         # 0x1f3 is a longer literal
+                            self.assertNotIn(b"<HEX>", before)
+                            self.assertEqual(after, b"<HEX>")
+                        else:
+                            self.assertNotIn(b"<HEX>", before)
+                            self.assertNotIn(b"<HEX>", after)
+                    else:
+                        self.assertEqual(after, b"<HEX>" + c)
+                        self.assertEqual(before, b"<PATH>" if b == 0x2F else c + b"<HEX>")
+
+    def test_bare_hex(self):
+        self.check_hex(b"deadbeef12")
+
+    def test_prefixed_hex(self):
+        self.check_hex(b"0x1f")
+
+
 if __name__ == "__main__":
     unittest.main()
