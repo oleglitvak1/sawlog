@@ -6,9 +6,10 @@ Read `NOTES.md` first, then the spec for the step you are on (`docs/step1-oracle
 The working agreements and the proof method in `NOTES.md` apply. In addition:
 - The design doc is the spec. Never change it silently. If you find an ambiguity or a mistake, stop and tell the owner.
 - Do not touch `placeholder/`.
+- No model names or model ids in committed files. The one allowed setting is listed in `scripts/check_rules.py`.
 - Test first, in small steps. Show the failing run, then the passing run. Run things and show real output.
 - Expected values in tests come only from the spec text or an independent tool (`wc -c`, a hand calculation), never from the code under test.
-- Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py`: as a mutant (a new test kills it), or as equivalent with a one-line reason. A survivor that is not equivalent is a test gap, so fix it.
+- Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py` (it replays mutants of `sawlog_ref`): as a mutant (a new test kills it), or as equivalent with a one-line reason. The tools themselves (`scripts/`, `python/tests/mutation_check.py`) are not replayable that way: mutate them by hand and keep the tests that kill the mutants. A survivor that is not equivalent is a test gap, so fix it.
 - A fuzz generator is not trusted until a mutation check shows it catches the bug class it exists for.
 - CI runs `python3 -m tests.mutation_check` (from `python/`, replays the catalogue) and `scripts/check_rules.py` (em dashes in changed markdown, model names in files, `placeholder/`). Run both before opening the PR.
 - If the same bug survives two attempts, stop and ask.

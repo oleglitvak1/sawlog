@@ -52,7 +52,7 @@ jobs:
           elif git rev-parse --verify --quiet "${PUSH_BEFORE}^{commit}" >/dev/null; then
             base="$PUSH_BEFORE"   # previous tip of the pushed branch
           else
-            base="origin/main"    # new branch, or the old tip is gone after a force push
+            base="HEAD~1"         # the old tip is gone (force push): check the last commit only
           fi
           python scripts/check_rules.py "$base"
 

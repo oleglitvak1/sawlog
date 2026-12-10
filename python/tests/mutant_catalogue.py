@@ -74,6 +74,13 @@ NORMALIZER = [
     M("path-byte-drop-tilde/scan", A, '_LETTERS + _DIGITS + b"_.-/+@%~")', '_LETTERS + _DIGITS + b"_.-/+@%")',
       "'~' stops being a path byte"),
     M("path-byte-drop-tilde/re", A, r"[A-Za-z0-9_.\-/+@%~]+", r"[A-Za-z0-9_.\-/+@%]+", "'~' stops being a path byte"),
+    M("re-hex-class-accepts-x", A, '_H = rb"0-9a-fA-F"', '_H = rb"0-9a-fA-Fx"',
+      "the re hex class (UUID and HEX) accepts x"),
+    M("re-uuid-first-group-accepts-g", A, 'rb"]{8}(?:-[', 'rb"g]{8}(?:-[', "re UUID first group accepts g"),
+    M("re-uuid-last-group-accepts-Z", A, 'rb"]{12}"', 'rb"Z]{12}"', "re UUID last group accepts Z"),
+    M("re-uuid-middle-groups-2-or-3", A, 'rb"]{4}){3}-[', 'rb"]{4}){2,3}-[', "re UUID allows 2 or 3 middle groups"),
+    M("scan-uuid-separator-accepts-underscore", A, "            if s[p] != DASH:",
+      "            if s[p] not in (DASH, 0x5F):", "scan UUID accepts _ as a separator"),
     M("word-byte-add-question/scan", A, 'IS_WORD = _table(_LETTERS + _DIGITS + b"_")',
       'IS_WORD = _table(_LETTERS + _DIGITS + b"_?")', "'?' becomes a word byte"),
     M("word-byte-add-question/re", A, '_W = rb"A-Za-z0-9_"', '_W = rb"A-Za-z0-9_?"', "'?' becomes a word byte"),
@@ -179,6 +186,8 @@ CLI = [
       '            with open(args.input, "r", encoding="utf-8", errors="surrogateescape") as f:\n'
       '                data = f.read().encode("utf-8", "surrogateescape")\n',
       "input file read in text mode: CRLF becomes LF and the byte count changes"),
+    M("cli-option-renamed-no-cachex", A, '"--no-cache"', '"--no-cachex"',
+      "option renamed; argparse prefix matching still accepts --no-cache, only the usage text shows it"),
     M("cli-stdin-readline", A, "data = sys.stdin.buffer.read()", "data = sys.stdin.buffer.readline()",
       "stdin read one line only"),
 ]
@@ -216,6 +225,8 @@ EQUIVALENT = [
     M("eq-rare-in-template-order", A, '"rare": sorted(t[1] for t in templates.values() if t[0] == 1),',
       '"rare": [t[1] for _, t in ordered if t[0] == 1],',
       "all rare templates have count 1, so the template sort orders them by first_line, which is ascending"),
-    M("eq-cli-no-cachex-prefix", A, '"--no-cache"', '"--no-cachex"',
-      "argparse accepts '--no-cache' as an abbreviation of '--no-cachex'"),
+    M("eq-re-hex-consume-class-accepts-x", A,
+      'rb"(?=[" + _H + rb"]*[0-9])(?=[" + _H + rb"]*[a-fA-F])[" + _H + rb"]{7,64})"',
+      'rb"(?=[" + _H + rb"]*[0-9])(?=[" + _H + rb"]*[a-fA-F])[" + _H + rb"x]{7,64})"',
+      "the first lookahead already demands a run of only hex digits then a non-word byte, so an x is never consumed"),
 ]

@@ -61,12 +61,13 @@ Lesson: a fuzz or a fixture that has never failed has not been shown to work. Br
 
 ## 4. Mutation catalogue and repo rules check (proposed entry, pending owner approval)
 
-Mistakes made by the AI drafting model while writing the two checks that came out of entry 3. Both were caught by running the checks on themselves.
+Mistakes made by the AI drafting model while writing the two checks that came out of entry 3. The first two rows were caught by running the checks on themselves, the last by the PR review.
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
-| The first tests for `scripts/check_rules.py` left three deliberate bugs alive: the `placeholder/` test also passed when the prefix lost its slash, diffing against the base tip instead of the merge base went unnoticed, and an ordinary lowercase word that is also a model family name could have been flagged | Mutation check of the new script: 16 mutants, 3 survived | Three tests, with expected values taken from the rule text. All 16 are now killed |
+| The first tests for `scripts/check_rules.py` left three deliberate bugs alive: the `placeholder/` test also passed when the prefix lost its slash, diffing against the base tip instead of the merge base went unnoticed, and an ordinary lowercase word that is also a model family name could have been flagged | Mutation check of the new script: 16 mutants, 3 survived | Three tests, with expected values taken from the rule text. All 16 killed. These mutants were run by hand and are not in the catalogue, which only replays mutants of `sawlog_ref` |
 | The first tests for the mutation runner did not cover an entry whose old and new text are identical, overlapping edits, or a suite that hangs. A fourth survivor was a redundant branch, which was deleted instead of tested | Mutation check of the runner: 11 mutants, 3 survived plus the dead branch | Three tests, dead branch removed. All 11 are now killed |
 | One catalogue entry (`new-reverse-order`) was a syntax error, so a naive runner would have counted it as killed | The runner compiles each mutant before running the suite and reports a broken one as an error | Entry rewritten. The compile check stays |
+| Even after that, the PR review (round 1) found more survivors in the tools: most of the model-name regex untested, "uncommitted" changes untested, edit order in the runner untested, and `--no-cachex` wrongly listed as equivalent (the usage text in the spec shows it) | PR review, round 1, by mutation | Table test for the regex, tests for the other gaps, a usage-text test, and the mutant moved out of the equivalent list |
 
 Lesson: this is entry 3 again, one level up. The checking tools needed the same treatment as the code they check.

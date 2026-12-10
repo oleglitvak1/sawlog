@@ -89,6 +89,12 @@ class MutationCheck(unittest.TestCase):
         m = mc.Mutant("both", "pkg/calc.py", ("return a + b", "return a - b"),
                       ("return a - b", "return a + b"), "swap both")
         self.assertEqual(self.status(self.run_all([m]), "both"), "killed")
+        # the same edits listed in reverse file order give the same result
+        m = mc.Mutant("both-rev", "pkg/calc.py", ("return a - b", "return a + b"),
+                      ("return a + b", "return a - b"), "swap both, listed backwards")
+        self.assertEqual(self.status(self.run_all([m]), "both-rev"), "killed")
+        out = mc.apply_edits(CALC, m)
+        self.assertEqual(out, CALC.replace("a + b", "@").replace("a - b", "a + b").replace("@", "a - b"))
 
     def test_equivalent_that_survives_is_fine_and_one_that_dies_fails(self):
         alive = mc.Mutant("eq-ok", "pkg/calc.py", "return a + b", "return b + a", "commutative")
@@ -132,13 +138,18 @@ class MutationCheck(unittest.TestCase):
             self.run_all([m], [m])
 
 
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 class Catalogue(unittest.TestCase):
     def test_real_catalogue_is_well_formed(self):
         from tests import mutant_catalogue as cat
         ids = [m.id for m in cat.MUTANTS + cat.EQUIVALENT]
         self.assertEqual(len(ids), len(set(ids)))
+        root = mc.DEFAULT_ROOT
         for m in cat.MUTANTS + cat.EQUIVALENT:
             self.assertTrue(m.reason.strip(), m.id)
+            with self.subTest(mutant=m.id):  # stale entries fail in the normal job too
+                source = (root / m.file).read_text(encoding="utf-8")
+                compile(mc.apply_edits(source, m), m.file, "exec")
 
 
 if __name__ == "__main__":

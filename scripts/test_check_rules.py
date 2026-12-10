@@ -102,6 +102,20 @@ class ModelNames(Repo):
         self.commit()
         self.assertEqual(self.rules(), [("model-name", SKILL, 2)])
 
+    def test_each_form_of_model_name_is_flagged(self):
+        # (line, must be flagged), written from the rule text: ids, family names, settings.
+        lines = [
+            "Model: opus", 'model: "opus"', '"model": "opus"', "model = 'sonnet'",
+            "claude-3-5-haiku-20241022", "claude-" + "opus-5", "Claude-" + "Fable-5",
+            "a Sonnet", "a Haiku", "a Fable", "SONNET", "HAIKU", "FABLE", "OPUS",
+        ]
+        for text in lines:
+            with self.subTest(line=text):
+                self.assertIsNotNone(check_rules.model_token(text))
+        for text in ["Claude Code", "CLAUDE.md", "claude-code", "the model is large", "model: gpt"]:
+            with self.subTest(line=text):
+                self.assertIsNone(check_rules.model_token(text))
+
     def test_ordinary_lowercase_words_are_not_model_names(self):
         self.write("a.md", "a magnum opus, a haiku, a sonnet and a fable\n")
         self.commit()
@@ -149,9 +163,12 @@ class Placeholder(Repo):
 
 class Scope(Repo):
     def test_uncommitted_and_untracked_files_are_checked(self):
-        self.write("README.md", "hello %s\n" % EM.replace(EM, ""))  # tracked, clean edit
         self.write("new.md", "untracked %s\n" % EM)
         self.assertEqual(self.rules(), [("em-dash", "new.md", 1)])
+
+    def test_uncommitted_edit_of_a_tracked_file_is_checked(self):
+        self.write("README.md", "hello %s\n" % EM)  # tracked, not committed
+        self.assertEqual(self.rules(), [("em-dash", "README.md", 1)])
 
     def test_deleted_file_is_not_read(self):
         self.git("rm", "-q", "README.md")

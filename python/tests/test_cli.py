@@ -69,6 +69,14 @@ class Cli(unittest.TestCase):
         r = run(str(self.path))
         self.assertEqual(r.returncode, 0)
 
+    def test_usage_line_names_the_options_of_section_7(self):
+        # Design doc section 7: [--normalizer scan|re] [--no-cache] [--out FILE] INPUT
+        r = run("--help")
+        self.assertEqual(r.returncode, 0)
+        text = " ".join(r.stdout.decode().split())
+        for part in ("[--normalizer {re,scan}]", "[--no-cache]", "[--out FILE]", "INPUT"):
+            self.assertIn(part, text)
+
     def test_missing_input_exit_2(self):
         r = run(str(Path(self.tmp.name) / "nope.log"))
         self.assertEqual(r.returncode, 2)
