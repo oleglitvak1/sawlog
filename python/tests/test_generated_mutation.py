@@ -1069,6 +1069,25 @@ class EndToEnd(unittest.TestCase):
             gmc.main(["--shard", "1/2", "--sample", "5"], root=self.root, files=[F])
         self.assertEqual(cm.exception.code, 2)  # a usage error, not a traceback
 
+    def test_an_empty_shard_is_a_usage_error_not_no_shard(self):
+        for argv in (["--shard", ""], ["--shard", "", "--sample", "5"]):
+            with self.subTest(argv=argv):
+                with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+                    gmc.main(argv, root=self.root, files=[F])
+                self.assertEqual(cm.exception.code, 2)
+
+    def test_shard_with_list_or_rekey_is_a_usage_error(self):
+        for extra in ("--list", "--rekey"):
+            with self.subTest(extra=extra):
+                with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+                    gmc.main(["--shard", "1/2", extra, "--ledger", str(self.empty)], root=self.root, files=[F])
+                self.assertEqual(cm.exception.code, 2)
+
+    def test_an_empty_filter_is_not_the_same_as_no_filter(self):
+        out = gmc.check(self.root, [F], self.empty, None, 0, jobs=2, timeout=60, only="")
+        self.assertIn("filtered by -k ", out.text)
+        self.assertEqual(len(out.results), len(mg.generate(self.root, [F])))  # "" is in every id
+
     def test_filter_runs_only_matching_mutants_and_says_so(self):
         part = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, only="/int+1/")
         self.assertTrue(part.results)

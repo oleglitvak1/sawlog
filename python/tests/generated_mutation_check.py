@@ -1,6 +1,6 @@
 """Generated mutants with a ratchet: no survivor may be unexplained.
 
-    cd python && python3 -m tests.generated_mutation_check [--sample N --seed S] [-j N]
+    cd python && python3 -m tests.generated_mutation_check [--sample N --seed S | --shard I/N] [-j N]
 
 Generates mutants of the oracle (tests/mutant_generator.py), runs each in a temp copy
 with the suite (failfast, in parallel, via tests/mutation_check.py) and sorts them into
@@ -10,8 +10,9 @@ that were triaged as equivalent, each with a reason.  Exit code 1 if:
   - a ledger entry no longer survives (a test now kills it: delete the entry),
   - a ledger entry no longer exists (its line moved or the code changed: re-triage),
   - a mutant could not be run (error).
-With --sample only the sampled mutants run, so only they can survive or be killed;
-"no longer exists" is still checked against the full set.  A survivor that is a real
+With --sample, or --shard I/N (the I-th of N equal parts, for parallel CI jobs), only those
+mutants run, so only they can survive or be killed; "no longer exists" is still checked against the
+full set.  A survivor that is a real
 gap is never added to the ledger: write the test (or sweep) that kills the class.
 
 Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  The check reads
@@ -292,7 +293,8 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
 def main(argv=None, root=None, files=DEFAULT_FILES):
     ap = argparse.ArgumentParser(prog="python -m tests.generated_mutation_check", description=__doc__.split("\n")[0])
     ap.add_argument("--sample", type=int, default=None, metavar="N", help="run N random mutants instead of all")
-    ap.add_argument("--shard", metavar="I/N", help="run only the I-th of N equal parts of the mutants (for parallel CI jobs)")
+    ap.add_argument("--shard", metavar="I/N", help="run only the I-th of N equal parts of the mutants (for parallel CI jobs); "
+                    "with -k it splits the filtered set; not with --sample, --list or --rekey")
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample (default 0)")
     ap.add_argument("-j", "--jobs", type=int, default=None, help="parallel mutants (default: CPU count)")
     ap.add_argument("-k", metavar="SUBSTRING", help="only mutants whose id contains this text")
@@ -303,6 +305,12 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     ap.add_argument("--list", action="store_true", help="only count the generated mutants per operator")
     args = ap.parse_args(argv)
     root = root or mc.DEFAULT_ROOT
+    try:
+        shard = parse_shard(args.shard) if args.shard is not None else None
+        if shard and (args.sample is not None or args.list or args.rekey):
+            raise ValueError("--shard cannot be combined with --sample, --list or --rekey")
+    except ValueError as e:
+        ap.error(str(e))
     if args.rekey:
         print(rekey(root, files, args.ledger))
         return 0
@@ -314,12 +322,6 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
             print("%-20s %d" % (k, v))
         print("%-20s %d" % ("total", sum(ops.values())))
         return 0
-    try:
-        shard = parse_shard(args.shard) if args.shard else None
-        if shard and args.sample is not None:
-            raise ValueError("--shard and --sample cannot be combined")
-    except ValueError as e:
-        ap.error(str(e))
     out = check(root, files, args.ledger, args.sample, args.seed, args.jobs, args.timeout, only=args.k, shard=shard)
     print(out.text)
     return out.exit_code()
