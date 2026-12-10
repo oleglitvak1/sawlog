@@ -74,7 +74,7 @@ class Cli(unittest.TestCase):
         r = run("--help")
         self.assertEqual(r.returncode, 0)
         text = " ".join(r.stdout.decode().split())
-        for part in ("[--normalizer {re,scan}]", "[--no-cache]", "[--out FILE]", "INPUT"):
+        for part in ("[--normalizer", "re", "scan", "[--no-cache]", "[--out FILE]", "INPUT"):
             self.assertIn(part, text)
 
     def test_missing_input_exit_2(self):

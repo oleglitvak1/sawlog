@@ -19,7 +19,7 @@ The working agreements and the proof method in `NOTES.md` apply. In addition:
 
 When the work for the session is finished and the tests pass, do all of this without waiting to be asked. This standing instruction replaces the older "commit and push only when asked" rule, but only for this process, and only on the session's `claude/...` branch. Never push to `main`, never merge, never force-push.
 
-1. Run the full test suite and the two checks above, and show the result.
+1. Run the full test suite (`python/` and `python3 -m unittest discover -s scripts`) and the two checks above, and show the result.
 2. Commit on the session branch and push it.
 3. Open a pull request against `main` (or the branch the owner names, for a stacked PR). Fill in a summary, how it was tested, and any spec questions or errata proposals.
 4. Run the review loop below.

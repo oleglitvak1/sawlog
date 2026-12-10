@@ -132,6 +132,11 @@ class MutationCheck(unittest.TestCase):
             for w in words:
                 self.assertIn(w, out.getvalue())
 
+    def test_old_and_new_of_different_length_are_rejected(self):
+        m = mc.Mutant("x", "pkg/calc.py", ("return a + b", "return a - b"), ("return 0",), "r")
+        with self.assertRaises(ValueError):
+            m.edits()
+
     def test_duplicate_ids_are_rejected(self):
         m = mc.Mutant("dup", "pkg/calc.py", "return a + b", "return a - b", "r")
         with self.assertRaises(ValueError):

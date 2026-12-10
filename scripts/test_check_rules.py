@@ -105,14 +105,15 @@ class ModelNames(Repo):
     def test_each_form_of_model_name_is_flagged(self):
         # (line, must be flagged), written from the rule text: ids, family names, settings.
         lines = [
-            "Model: opus", 'model: "opus"', '"model": "opus"', "model = 'sonnet'",
+            "Model: opus", 'model: "opus"', '"model": "opus"', "model = 'sonnet'", '"model" : "opus"', 'model:     opus', "claude-instant-1.2",
             "claude-3-5-haiku-20241022", "claude-" + "opus-5", "Claude-" + "Fable-5",
             "a Sonnet", "a Haiku", "a Fable", "SONNET", "HAIKU", "FABLE", "OPUS",
         ]
         for text in lines:
             with self.subTest(line=text):
                 self.assertIsNotNone(check_rules.model_token(text))
-        for text in ["Claude Code", "CLAUDE.md", "claude-code", "the model is large", "model: gpt"]:
+        for text in ["Claude Code", "CLAUDE.md", "claude-code", "the model is large", "model: gpt",
+                     "subagent_model: opus", "MagnumOpus", "model:      opus"]:
             with self.subTest(line=text):
                 self.assertIsNone(check_rules.model_token(text))
 
@@ -199,7 +200,7 @@ class Scope(Repo):
         self.assertEqual(self.check(), [])
 
     def test_binary_file_is_skipped(self):
-        (self.dir / "blob.bin").write_bytes(b"\x00\x01" + OPUS.encode() + b"\xff")
+        (self.dir / "blob.bin").write_bytes(OPUS.encode() + b"\x00\x01\xff")
         self.commit()
         self.assertEqual(self.check(), [])
 

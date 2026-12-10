@@ -3,7 +3,7 @@
 Every entry is data: (id, file, old text, new text, reason).  Each old text must occur
 exactly once in its file.  `reason` says what real mistake the mutant stands for, and
 which kind of test is meant to catch it.  Add a mutant here whenever a new rule or edge
-case gets a test, and every mutant a reviewer finds.
+case gets a test, and every `sawlog_ref` mutant a reviewer finds.
 
 EQUIVALENT lists mutants no test can tell from the original, each with the reason. The
 check verifies that they still survive, so an entry that goes stale is noticed.
@@ -79,6 +79,19 @@ NORMALIZER = [
     M("re-uuid-first-group-accepts-g", A, 'rb"]{8}(?:-[', 'rb"g]{8}(?:-[', "re UUID first group accepts g"),
     M("re-uuid-last-group-accepts-Z", A, 'rb"]{12}"', 'rb"Z]{12}"', "re UUID last group accepts Z"),
     M("re-uuid-middle-groups-2-or-3", A, 'rb"]{4}){3}-[', 'rb"]{4}){2,3}-[', "re UUID allows 2 or 3 middle groups"),
+    M("re-uuid-group1-accepts-Z", A, 'rb"]{8}(?:-[', 'rb"Z]{8}(?:-[', "re UUID first group accepts Z"),
+    M("re-uuid-group1-accepts-x", A, 'rb"]{8}(?:-[', 'rb"x]{8}(?:-[', "re UUID first group accepts x"),
+    M("re-uuid-middle-groups-accept-x", A, 'rb"]{4}){3}-[', 'rb"x]{4}){3}-[', "re UUID middle groups accept x"),
+    M("re-uuid-separator-dot", A, "(?:-[", "(?:[-.][", "re UUID inner separators accept ."),
+    M("re-uuid-last-separator-dot", A, "){3}-[", "){3}[-.][", "re UUID last separator accepts ."),
+    M("re-uuid-last-separator-optional", A, "){3}-[", "){3}-?[", "re UUID last separator optional"),
+    M("re-uuid-group-count-3-or-4", A, 'rb"]{4}){3}-[', 'rb"]{4}){3,4}-[', "re UUID allows 3 or 4 middle groups"),
+    M("scan-uuid-separator-accepts-dot", A, "            if s[p] != DASH:",
+      "            if s[p] not in (DASH, DOT):", "scan UUID accepts . as a separator"),
+    M("scan-uuid-group-accepts-g", A, "            if not IS_HEX[s[p]]:",
+      "            if not (IS_HEX[s[p]] or s[p] == 0x67):", "scan UUID group accepts g"),
+    M("hex-prefix-accepts-y/scan", A, 's[i + 1] in b"xX"', 's[i + 1] in b"xXy"', "0y accepted as a hex prefix"),
+    M("hex-prefix-accepts-y/re", A, "0[xX]", "0[xXy]", "0y accepted as a hex prefix"),
     M("scan-uuid-separator-accepts-underscore", A, "            if s[p] != DASH:",
       "            if s[p] not in (DASH, 0x5F):", "scan UUID accepts _ as a separator"),
     M("word-byte-add-question/scan", A, 'IS_WORD = _table(_LETTERS + _DIGITS + b"_")',

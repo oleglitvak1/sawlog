@@ -32,7 +32,7 @@ EM_DASH = "\u2014"
 # Model ids and a model setting such as `model: "x"` match in any letter case.
 _ID_OR_SETTING = re.compile(
     r"claude-(?:opus|sonnet|haiku|fable|instant|\d)[\w.\-\[\]]*"
-    r"|\bmodel\b\W{0,4}(?:opus|sonnet|haiku|fable)\b",
+    r"|\bmodel\b\W{0,6}(?:opus|sonnet|haiku|fable)\b",
     re.IGNORECASE | re.ASCII,
 )
 # Family names in prose are case-sensitive, so ordinary lowercase words stay out.
