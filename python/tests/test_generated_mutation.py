@@ -600,6 +600,8 @@ class Selection(unittest.TestCase):
 
     def test_parse_shard(self):
         self.assertEqual(gmc.parse_shard("2/4"), (2, 4))
+        self.assertEqual(gmc.parse_shard("4/4"), (4, 4))  # the last shard
+        self.assertEqual(gmc.parse_shard("1/1"), (1, 1))
         for bad in ("0/4", "5/4", "1/0", "a/b", "3", "1/2/3", "-1/2", ""):
             with self.subTest(bad=bad):
                 with self.assertRaises(ValueError):
@@ -1063,6 +1065,9 @@ class EndToEnd(unittest.TestCase):
         with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
             gmc.main(["--shard", "9/2"], root=self.root, files=[F])
         self.assertEqual(cm.exception.code, 2)
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+            gmc.main(["--shard", "1/2", "--sample", "5"], root=self.root, files=[F])
+        self.assertEqual(cm.exception.code, 2)  # a usage error, not a traceback
 
     def test_filter_runs_only_matching_mutants_and_says_so(self):
         part = gmc.check(self.root, [F], self.empty, None, 0, jobs=4, timeout=60, only="/int+1/")
