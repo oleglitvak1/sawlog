@@ -43,7 +43,8 @@ SLOW_LAST = ("test_fuzz",)
 def suite_command(root):
     """`python -m unittest -f <every tests/test_*.py module, fast ones first>`."""
     names = sorted(p.stem for p in (Path(root) / "tests").glob("test_*.py"))
-    rank = lambda n: (0, FAST_FIRST.index(n)) if n in FAST_FIRST else (2, 0) if n in SLOW_LAST else (1, 0)
+    def rank(n):
+        return (0, FAST_FIRST.index(n)) if n in FAST_FIRST else (2, 0) if n in SLOW_LAST else (1, 0)
     return (sys.executable, "-m", "unittest", "-f") + tuple("tests." + n for n in sorted(names, key=lambda n: (rank(n), n)))
 
 
@@ -55,7 +56,7 @@ def load_ledger(path):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except ValueError as e:
-        raise ValueError("%s: not valid JSON: %s" % (path, e))
+        raise ValueError("%s: not valid JSON: %s" % (path, e)) from e
     if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("equivalents"), list):
         raise ValueError('%s: expected {"version": 1, "equivalents": [...]}' % path)
     out = {}

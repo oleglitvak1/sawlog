@@ -37,7 +37,7 @@ import tokenize
 from dataclasses import dataclass
 from pathlib import Path
 
-from tests.mutation_check import Mutant, apply_edits
+from tests.mutation_check import Mutant
 
 PROBES = b"gxZ_.:-/ \x80"
 BOUNDARY_HELPERS = ("_start_ok", "_end_ok")
@@ -345,14 +345,14 @@ def _collect(file, text):
 
     # -- regex patterns --------------------------------------------------
     regex_names = set()
-    for call, arg in regex_calls:
+    for _call, arg in regex_calls:
         regex_names |= _names_in(arg)
         handled.update(ast.walk(arg))
     for stmt in tree.body:
         if isinstance(stmt, ast.Assign) and isinstance(stmt.targets[0], ast.Name) \
                 and stmt.targets[0].id in regex_names:
             handled.update(ast.walk(stmt.value))
-    for call, arg in regex_calls:
+    for _call, arg in regex_calls:
         pattern = _eval_pattern(arg, env)
         if pattern is None:
             continue
@@ -380,7 +380,7 @@ def _collect(file, text):
             byte_nodes.append(stmt.value)
     for node in ast.walk(tree):
         if isinstance(node, ast.Compare):
-            for op, right in zip(node.ops, node.comparators):
+            for op, right in zip(node.ops, node.comparators, strict=True):
                 if isinstance(op, (ast.In, ast.NotIn)) and isinstance(right, ast.Constant) \
                         and isinstance(right.value, bytes):
                     byte_nodes.append(right)
@@ -404,7 +404,7 @@ def _collect(file, text):
             continue
         v = node.value
         seen = set()
-        for i, byte in enumerate(v):
+        for i in range(len(v)):
             new = v[:i] + v[i + 1:]
             if set(new) != set(v) and new not in seen and changes_a_table(node, new):
                 seen.add(new)
@@ -457,7 +457,7 @@ def _collect(file, text):
                         c.add("const-trunc", a, b, repr(v[:-1]))
         elif isinstance(node, ast.Compare):
             left = node.left
-            for op, right in zip(node.ops, node.comparators):
+            for op, right in zip(node.ops, node.comparators, strict=True):
                 lo = src.span(left)[1]
                 hi = src.span(right)[0]
                 inside = [t for t in tokens() if t[2] >= lo and t[3] <= hi]
@@ -479,7 +479,7 @@ def _collect(file, text):
         elif isinstance(node, ast.BoolOp):
             word = "and" if isinstance(node.op, ast.And) else "or"
             other = "or" if word == "and" else "and"
-            for left, right in zip(node.values, node.values[1:]):
+            for left, right in zip(node.values, node.values[1:], strict=False):
                 lo, hi = src.span(left)[1], src.span(right)[0]
                 for t in tokens():
                     if t[2] >= lo and t[3] <= hi and t[1] == word:
