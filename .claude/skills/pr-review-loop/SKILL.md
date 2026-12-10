@@ -42,7 +42,13 @@ Preconditions: the tests and the checks named in `CLAUDE.md` pass, work is commi
 
 ## Record for the report
 
-For every reviewer run keep: round, full or narrow, tokens (the usage line of the agent result), minutes, and the findings with their kind (spec, test gap, tool gap, docs, nit). The final report to the owner lists the run count, total tokens, rounds until clean, and what was fixed or declined and why.
+Write each reviewer run into the PR description as soon as it finishes, not at the end. The usage line in the run's completion notice gives tokens, tool uses and duration. A reviewer that was continued reports cumulative tokens, so record the difference as well.
+
+```
+| Run | Kind (full / narrow / light) | Tokens | Minutes | Findings and their kind (spec, test gap, tool gap, docs, nit) |
+```
+
+The PR description also states the review depth chosen: "full loop", or "light check, because docs-only" (or workflow-only), with the deterministic checks that were run. The final report to the owner lists the run count, total tokens, rounds until clean, and what was fixed or declined and why.
 
 ## Full review prompt
 

@@ -1,6 +1,6 @@
 """Generated mutants with a ratchet: no survivor may be unexplained.
 
-    cd python && python3 -m tests.generated_mutation_check [--sample N --seed S] [-j N]
+    cd python && python3 -m tests.generated_mutation_check [--sample N --seed S | --shard I/N] [-j N]
 
 Generates mutants of the oracle (tests/mutant_generator.py), runs each in a temp copy
 with the suite (failfast, in parallel, via tests/mutation_check.py) and sorts them into
@@ -10,8 +10,9 @@ that were triaged as equivalent, each with a reason.  Exit code 1 if:
   - a ledger entry no longer survives (a test now kills it: delete the entry),
   - a ledger entry no longer exists (its line moved or the code changed: re-triage),
   - a mutant could not be run (error).
-With --sample only the sampled mutants run, so only they can survive or be killed;
-"no longer exists" is still checked against the full set.  A survivor that is a real
+With --sample, or --shard I/N (the I-th of N equal parts, for parallel CI jobs), only those
+mutants run, so only they can survive or be killed; "no longer exists" is still checked against the
+full set.  A survivor that is a real
 gap is never added to the ledger: write the test (or sweep) that kills the class.
 
 Ledger format: {"version": 1, "equivalents": [{"id": ..., "reason": ..., ...}]}.  The check reads
@@ -73,9 +74,26 @@ def load_ledger(path):
     return out
 
 
-def select(mutants, sample, seed):
-    """All mutants, or a reproducible random sample of `sample` of them."""
+def parse_shard(text):
+    """'I/N' to (I, N) with 1 <= I <= N, else ValueError."""
+    parts = text.split("/")
+    if len(parts) != 2 or not all(p.isdigit() for p in parts):
+        raise ValueError("a shard looks like I/N, for example 2/4")
+    i, n = int(parts[0]), int(parts[1])
+    if not 1 <= i <= n:
+        raise ValueError("a shard I/N needs 1 <= I <= N")
+    return i, n
+
+
+def select(mutants, sample, seed, shard=None):
+    """All mutants, a reproducible random sample of `sample`, or the I-th of N equal shards."""
     mutants = list(mutants)
+    if shard is not None:
+        if sample is not None:
+            raise ValueError("--shard and --sample cannot be combined")
+        i, n = shard
+        pool = sorted(mutants, key=lambda m: m.id)  # a fixed order: the shards depend on the ids only
+        return sorted(pool[i - 1::n], key=lambda m: (m.file, m.line, m.id))
     if sample is None or sample >= len(mutants):
         return mutants
     pool = sorted(mutants, key=lambda m: m.id)  # a fixed order, so the seed alone decides
@@ -225,11 +243,12 @@ class Outcome:
         return 0 if self.baseline_ok and not self.problems else 1
 
 
-def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIMEOUT, cmd=None, only=None):
+def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIMEOUT, cmd=None, only=None,
+          shard=None):
     ledger = load_ledger(ledger_path)
     everything = mutant_generator.generate(root, files)
     universe = {m.id for m in everything}
-    chosen = select([m for m in everything if only is None or only in m.id], sample, seed)
+    chosen = select([m for m in everything if only is None or only in m.id], sample, seed, shard)
     t0 = time.monotonic()
     report = mc.evaluate(root, chosen, [], cmd or suite_command(root), jobs, timeout)
     if not report.baseline_ok:
@@ -240,7 +259,8 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
     by_id = {m.id: m for m in chosen}
     survivors = [r for r in report.results if r.status == "survived"]
     killed = sum(r.status == "killed" for r in report.results)
-    how = "sample of %d, seed %s" % (sample, seed) if sample is not None and sample < len(everything) else \
+    how = "shard %d/%d" % shard if shard is not None else \
+        "sample of %d, seed %s" % (sample, seed) if sample is not None and sample < len(everything) else \
         "filtered by -k %s" % only if only is not None else "all"
     lines = ["generated mutants: %d in total, %d run (%s), %d killed, %d survived (%d in the ledger), %d ledger entries"
              % (len(everything), len(chosen), how,
@@ -273,6 +293,8 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
 def main(argv=None, root=None, files=DEFAULT_FILES):
     ap = argparse.ArgumentParser(prog="python -m tests.generated_mutation_check", description=__doc__.split("\n")[0])
     ap.add_argument("--sample", type=int, default=None, metavar="N", help="run N random mutants instead of all")
+    ap.add_argument("--shard", metavar="I/N", help="run only the I-th of N equal parts of the mutants (for parallel CI jobs); "
+                    "with -k it splits the filtered set; not with --sample, --list or --rekey")
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample (default 0)")
     ap.add_argument("-j", "--jobs", type=int, default=None, help="parallel mutants (default: CPU count)")
     ap.add_argument("-k", metavar="SUBSTRING", help="only mutants whose id contains this text")
@@ -283,6 +305,12 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     ap.add_argument("--list", action="store_true", help="only count the generated mutants per operator")
     args = ap.parse_args(argv)
     root = root or mc.DEFAULT_ROOT
+    try:
+        shard = parse_shard(args.shard) if args.shard is not None else None
+        if shard and (args.sample is not None or args.list or args.rekey):
+            raise ValueError("--shard cannot be combined with --sample, --list or --rekey")
+    except ValueError as e:
+        ap.error(str(e))
     if args.rekey:
         print(rekey(root, files, args.ledger))
         return 0
@@ -294,7 +322,7 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
             print("%-20s %d" % (k, v))
         print("%-20s %d" % ("total", sum(ops.values())))
         return 0
-    out = check(root, files, args.ledger, args.sample, args.seed, args.jobs, args.timeout, only=args.k)
+    out = check(root, files, args.ledger, args.sample, args.seed, args.jobs, args.timeout, only=args.k, shard=shard)
     print(out.text)
     return out.exit_code()
 

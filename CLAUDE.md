@@ -24,7 +24,7 @@ When the work for the session is finished and the tests pass, do all of this wit
 0. Before anything else, fetch `origin`. If the branch your work is stacked on has been merged or deleted, merge `origin/main` into the session branch and plan to retarget the PR to `main`.
 1. Run `scripts/check_all.sh` (with `origin/<base branch>` as its argument) and the full generated check when code or tests changed, and show the result.
 2. Commit on the session branch and push it.
-3. Open a pull request against `main` (or the branch the owner names, for a stacked PR). Fill in a summary, how it was tested, and any spec questions or errata proposals.
+3. Open a pull request against `main` (or the branch the owner names, for a stacked PR). Fill in a summary, how it was tested, the review depth chosen (see the skill), and any spec questions or errata proposals.
 4. Run the review loop below.
 5. Merge only when the owner says so in the session. Then check that every CI check has finished and passed (say so plainly if one is still running and the owner still wants the merge), use a merge commit, and report what was merged. Errata approvals and other edits to `main` also go through a PR.
 6. Report to the owner: the PR link, how many reviewer runs and rounds ran (and their token use), what was fixed, anything the reviewer raised that you chose not to act on and why, and anything that needs an owner decision.
