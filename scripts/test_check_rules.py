@@ -307,13 +307,15 @@ class ChangedFiles(Repo):
         self.assertEqual(self.rules(), [("em-dash", os.fsdecode(name), 1)])  # committed
 
 
-class GitFailures(Repo):
+class RunMain:
     def run_main(self, *argv, repo=None):
         out = io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
             code = check_rules.main([*argv, "--repo", str(repo or self.dir)])
         return code, out.getvalue()
 
+
+class GitFailures(RunMain, Repo):
     def test_a_base_with_no_common_history_is_a_usage_error_with_the_fallback_message(self):
         # git merge-base exits 1 without a word on stderr for unrelated histories
         self.git("checkout", "-q", "--orphan", "other")
@@ -323,7 +325,7 @@ class GitFailures(Repo):
         self.assertEqual(self.run_main("other"), (2, "check_rules: git merge-base failed\n"))
 
 
-class UnusualGitStates(GitFailures):
+class UnusualGitStates(RunMain, Repo):
     """States found by reviewing the mutation ledger: each one separates a mutant from the original."""
 
     def test_an_ignored_file_removed_from_the_index_is_not_checked(self):
