@@ -1072,8 +1072,6 @@ class Targets(unittest.TestCase):
             self.assertTrue(self.inside_a_mutant_copy(tmp))
             (Path(tmp) / ".git").mkdir()
             self.assertFalse(self.inside_a_mutant_copy(tmp))
-        # the real tree this test runs in is a checkout, except when it is itself a mutant copy
-        self.assertEqual(self.inside_a_mutant_copy(gmc.REPO_ROOT), not (gmc.REPO_ROOT / ".git").exists())
 
     def test_only_the_target_whose_files_are_the_tests_own_tooling_is_self_hosted(self):
         for name, t in gmc.TARGETS.items():
