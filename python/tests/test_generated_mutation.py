@@ -930,7 +930,7 @@ class Targets(unittest.TestCase):
     """What the check can be pointed at: the oracle, the scripts, the test tooling itself."""
 
     def test_names_and_what_each_one_mutates(self):
-        self.assertEqual(sorted(gmc.TARGETS), ["oracle", "scripts", "tools"])
+        self.assertEqual(sorted(gmc.TARGETS), ["bench", "oracle", "scripts", "tools"])
         self.assertEqual(gmc.TARGETS["oracle"].files, ("sawlog_ref/analyzer.py",))
         self.assertEqual(gmc.TARGETS["scripts"].files, ("scripts/check_rules.py",))
         # the tools run from a copy of the whole repo, like the scripts, because their tests look at it
@@ -944,6 +944,16 @@ class Targets(unittest.TestCase):
                     self.assertTrue((t.root / f).is_file(), f)
                 gmc.load_ledger(t.ledger)  # a missing file is an empty ledger; a bad one raises
                 self.assertTrue(t.ledger.parent.is_dir())
+
+    def test_the_bench_target_covers_every_module_of_the_package_and_runs_every_bench_test(self):
+        pkg = sorted(p.name for p in (gmc.DEFAULT_ROOT / "sawlog_bench").glob("*.py") if p.name != "__init__.py")
+        self.assertEqual(sorted(Path(f).name for f in gmc.TARGETS["bench"].files), pkg)
+        self.assertEqual(gmc.TARGETS["bench"].root, gmc.DEFAULT_ROOT)
+        on_disk = sorted("tests." + p.stem for p in (gmc.DEFAULT_ROOT / "tests").glob("test_bench_*.py"))
+        self.assertEqual(sorted(gmc.BENCH_TEST_ORDER), on_disk)
+        # the self-skip of the tooling tests is switched off, or the bench tests would all skip and nothing would be killed
+        self.assertIn("os.environ.pop", gmc.TARGETS["bench"].cmd()[2])
+        self.assertEqual(gmc.TARGETS["bench"].cmd()[3:], tuple(gmc.BENCH_TEST_ORDER))
 
     def test_the_tools_target_gets_more_time_than_the_oracle(self):
         # a timeout counts as "killed", so a slow survivor must not be cut off
@@ -959,7 +969,7 @@ class Targets(unittest.TestCase):
 
     def test_ledgers_are_separate_per_target(self):
         ledgers = [t.ledger for t in gmc.TARGETS.values()]
-        self.assertEqual(len(set(ledgers)), 3)
+        self.assertEqual(len(set(ledgers)), 4)
 
     def test_check_passes_the_memory_limit_to_the_runner(self):
         with tempfile.TemporaryDirectory() as tmp:
