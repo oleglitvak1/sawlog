@@ -133,12 +133,12 @@ class RunTests(Base):
         self.assertLess(max(slow["wall_times"]), 0.5)
 
     def test_known_sleep_shows_in_median_and_memory_in_peak(self):
-        rc, out, _ = self.run_bench("--impl", self.stub("a", delay=0.3, mb=256), "--impl", self.stub("b"),
+        rc, out, _ = self.run_bench("--impl", self.stub("a", delay=0.3, mb=400), "--impl", self.stub("b"),
                                     "--only", "a", "b", "--no-baselines", "--repeat", "3")
         self.assertEqual(rc, 0, out)
         a, b = self.records()[0]["results"][0]["impls"]
         self.assertGreaterEqual(a["stats"]["median"], 0.3)
-        self.assertGreaterEqual(a["peak_rss_bytes"], 256 * 1024 * 1024)
+        self.assertGreaterEqual(a["peak_rss_bytes"], 400 * 1024 * 1024)
         self.assertTrue(a["rss_exact"])
         self.assertLess(b["peak_rss_bytes"], a["peak_rss_bytes"])
         self.assertFalse(b["rss_exact"])  # 1 MB is below the harness's own peak, so it reads as the floor

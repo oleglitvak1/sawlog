@@ -78,17 +78,23 @@ class RunnerTests(unittest.TestCase):
         self.assertLess(r.wall, 5.0)
 
     def test_cpu_time_of_a_spinner_versus_a_sleeper(self):
-        spin = runner.run(py("import time\nt=time.perf_counter()\nwhile time.perf_counter()-t<0.4: pass"), self.out, timeout=30)
+        spin = runner.run(py("import time\nt=time.process_time()\nwhile time.process_time()-t<0.4: pass"), self.out, timeout=30)
         sleep = runner.run(py("import time; time.sleep(0.4)"), self.out, timeout=30)
         self.assertGreater(spin.user + spin.system, 0.3)
         self.assertLess(sleep.user + sleep.system, 0.2)
 
     def test_peak_memory_is_per_child_not_the_running_maximum(self):
-        # the big child first: with RUSAGE_CHILDREN the small one would report the big one's peak
-        big = runner.run(py("b = bytearray(300*1024*1024); b[::4096] = b'x' * len(b[::4096])"), self.out, timeout=30)
-        small = runner.run(py("b = bytearray(8*1024*1024); b[::4096] = b'x' * len(b[::4096])"), self.out, timeout=30)
-        self.assertGreaterEqual(big.maxrss, 300 * 1024 * 1024)
-        self.assertLess(small.maxrss, big.maxrss - 200 * 1024 * 1024)
+        # What this proves: a small child that runs after a big one does not read the big one's peak, which
+        # RUSAGE_CHILDREN would give.  A child never reads below this process's own peak (the floor), and that
+        # peak depends on what the test process has done so far, so the claim is stated against the floor.
+        touch = "b = bytearray(%d*1024*1024); b[::4096] = b'x' * len(b[::4096])"  # the slice write touches every page
+        big = runner.run(py(touch % 300), self.out, timeout=30)
+        small = runner.run(py(touch % 8), self.out, timeout=30)
+        mib = 1024 * 1024
+        self.assertGreaterEqual(big.maxrss, 300 * mib)
+        self.assertLessEqual(small.maxrss, max(small.floor, 64 * mib) + 2 * mib)  # its floor, or its own few MB
+        # the check only means something while the floor is well below the big child's peak
+        self.assertLess(small.floor, 250 * mib, "the test process is too big for this check to tell the cases apart")
 
     def fresh(self, code):
         """Run `code` in a new interpreter: the peak of a process never goes down, so tests of the floor need their own."""
