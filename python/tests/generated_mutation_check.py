@@ -32,8 +32,8 @@ from pathlib import Path
 from tests import mutant_generator
 from tests import mutation_check as mc
 
-DEFAULT_FILES = ("sawlog_ref/analyzer.py",)
-DEFAULT_LEDGER = Path(__file__).resolve().parent / "mutation_equivalents.json"
+DEFAULT_ROOT = Path(__file__).resolve().parent.parent  # the python/ directory
+REPO_ROOT = DEFAULT_ROOT.parent
 # A hanging mutant (an endless loop) counts as killed, so keep the limit well above one
 # suite run (about 10 s on a slow runner) but far below the catalogue's 600 s.
 DEFAULT_TIMEOUT = 60
@@ -43,12 +43,66 @@ FAST_FIRST = ("test_lines", "test_report", "test_normalize", "test_cli")
 SLOW_LAST = ("test_fuzz",)
 
 
+def module_command(modules, chdir=None):
+    """Run these test modules failfast with the self-skip of the tooling tests switched off.
+
+    The tests of the tools skip themselves inside a mutation run (SAWLOG_IN_MUTATION_RUN), because
+    a mutant of the analyzer need not run them.  When the tools are what is mutated they must run.
+    """
+    lines = ["import os, sys, unittest", "os.environ.pop(%r, None)" % mc.IN_MUTATION_RUN]
+    if chdir:
+        lines.append("os.chdir(%r)" % chdir)
+    lines.append("unittest.main(module=None, argv=['unittest', '-f'] + sys.argv[1:])")
+    code = "\n".join(lines) + "\n"
+    return (sys.executable, "-c", code) + tuple(modules)
+
+
 def suite_command(root):
     """`python -m unittest -f <every tests/test_*.py module, fast ones first>`."""
     names = sorted(p.stem for p in (Path(root) / "tests").glob("test_*.py"))
     def rank(n):
         return (0, FAST_FIRST.index(n)) if n in FAST_FIRST else (2, 0) if n in SLOW_LAST else (1, 0)
     return (sys.executable, "-m", "unittest", "-f") + tuple("tests." + n for n in sorted(names, key=lambda n: (rank(n), n)))
+
+
+@dataclass(frozen=True)
+class Target:
+    """What to mutate and how to tell: files under `root`, the suite to run, a ledger of equivalents."""
+    root: Path
+    files: tuple
+    ledger: Path
+    timeout: int
+    command: object = None  # None: the oracle's suite_command(root)
+    memory_limit: int = mc.MEMORY_LIMIT_BYTES  # address space per suite run
+
+    def cmd(self):
+        return self.command if self.command is not None else suite_command(self.root)
+
+
+# The tools' own tests, quick classes first and the ones that start nested runs (seconds each) last,
+# so a kill stops early.  A test checks that this names every class.
+TOOLS_TEST_ORDER = ["tests.test_mutation_check"] + ["tests.test_generated_mutation." + c for c in (
+    "GeneratorTests", "Helpers", "PatternTokens", "ClassMembers", "Ratchet", "LedgerFile", "Selection",
+    "Rekey", "SuiteCommand", "Targets", "EndToEnd")]
+
+TESTS = DEFAULT_ROOT / "tests"
+TARGETS = {
+    # The oracle: its suite, failfast, fast modules first.  A suite run is a few seconds.
+    "oracle": Target(DEFAULT_ROOT, ("sawlog_ref/analyzer.py",), TESTS / "mutation_equivalents.json", DEFAULT_TIMEOUT),
+    # The repo rules script, against its own tests.
+    "scripts": Target(REPO_ROOT, ("scripts/check_rules.py",), TESTS / "mutation_equivalents_scripts.json", 120,
+                      (sys.executable, "-m", "unittest", "discover", "-s", "scripts", "-f"),
+                      2 * 1024 ** 3),  # its tests run git, which fails under 1 GiB
+    # The mutation tooling, against its own tests (which run nested mutation runs, so about 20 s
+    # when idle), from a copy of the whole repo because those tests look at it.  A timeout counts
+    # as a kill, so the limit is generous.  Only mutation_check.py so far: with all three tool files a
+    # run is hours (40% of tool mutants survive a suite that takes a minute), so the other two wait
+    # for their own triage.
+    "tools": Target(REPO_ROOT, ("python/tests/mutation_check.py",),
+                    TESTS / "mutation_equivalents_tools.json", 300,
+                    module_command(TOOLS_TEST_ORDER, chdir="python"),
+                    4 * 1024 ** 3),  # its tests start runs with up to 3 GiB; an unprivileged child cannot exceed its parent's limit
+}
 
 
 def load_ledger(path):
@@ -244,13 +298,13 @@ class Outcome:
 
 
 def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIMEOUT, cmd=None, only=None,
-          shard=None):
+          shard=None, memory_limit=mc.MEMORY_LIMIT_BYTES):
     ledger = load_ledger(ledger_path)
     everything = mutant_generator.generate(root, files)
     universe = {m.id for m in everything}
     chosen = select([m for m in everything if only is None or only in m.id], sample, seed, shard)
     t0 = time.monotonic()
-    report = mc.evaluate(root, chosen, [], cmd or suite_command(root), jobs, timeout)
+    report = mc.evaluate(root, chosen, [], cmd or suite_command(root), jobs, timeout, memory_limit)
     if not report.baseline_ok:
         text = mc.format_report(report)
         return Outcome({}, [text], text, False, len(universe), len(ledger))
@@ -290,7 +344,7 @@ def check(root, files, ledger_path, sample, seed, jobs=None, timeout=DEFAULT_TIM
     return Outcome(results, problems, "\n".join(lines), True, len(universe), len(ledger), by_id)
 
 
-def main(argv=None, root=None, files=DEFAULT_FILES):
+def main(argv=None, root=None, files=None):
     ap = argparse.ArgumentParser(prog="python -m tests.generated_mutation_check", description=__doc__.split("\n")[0])
     ap.add_argument("--sample", type=int, default=None, metavar="N", help="run N random mutants instead of all")
     ap.add_argument("--shard", metavar="I/N", help="run only the I-th of N equal parts of the mutants (for parallel CI jobs); "
@@ -298,13 +352,21 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     ap.add_argument("--seed", type=int, default=0, help="seed for --sample (default 0)")
     ap.add_argument("-j", "--jobs", type=int, default=None, help="parallel mutants (default: CPU count)")
     ap.add_argument("-k", metavar="SUBSTRING", help="only mutants whose id contains this text")
-    ap.add_argument("--timeout", type=int, default=DEFAULT_TIMEOUT, help="seconds per suite run")
-    ap.add_argument("--ledger", default=str(DEFAULT_LEDGER), help="the equivalents ledger (JSON)")
+    ap.add_argument("--timeout", type=int, default=None, help="seconds per suite run (default: the target's)")
+    ap.add_argument("--target", choices=sorted(TARGETS), default="oracle",
+                    help="what to mutate: the oracle (default), scripts/check_rules.py, or the mutation tooling itself")
+    ap.add_argument("--ledger", default=None, help="the equivalents ledger (JSON); default: the target's own")
     ap.add_argument("--rekey", action="store_true",
                     help="after a code change moved lines: carry ledger reasons over to the moved mutants")
     ap.add_argument("--list", action="store_true", help="only count the generated mutants per operator")
     args = ap.parse_args(argv)
-    root = root or mc.DEFAULT_ROOT
+    target = TARGETS[args.target]
+    custom = root is not None or files is not None  # tests point the check at a throwaway project
+    root = root or target.root
+    files = files or target.files
+    cmd = None if custom else target.cmd()
+    timeout = args.timeout if args.timeout is not None else target.timeout
+    ledger = args.ledger or str(target.ledger)
     try:
         shard = parse_shard(args.shard) if args.shard is not None else None
         if shard and (args.sample is not None or args.list or args.rekey):
@@ -312,7 +374,7 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
     except ValueError as e:
         ap.error(str(e))
     if args.rekey:
-        print(rekey(root, files, args.ledger))
+        print(rekey(root, files, ledger))
         return 0
     if args.list:
         ops = {}
@@ -322,7 +384,8 @@ def main(argv=None, root=None, files=DEFAULT_FILES):
             print("%-20s %d" % (k, v))
         print("%-20s %d" % ("total", sum(ops.values())))
         return 0
-    out = check(root, files, args.ledger, args.sample, args.seed, args.jobs, args.timeout, only=args.k, shard=shard)
+    out = check(root, files, ledger, args.sample, args.seed, args.jobs, timeout, cmd=cmd, only=args.k, shard=shard,
+                memory_limit=target.memory_limit)
     print(out.text)
     return out.exit_code()
 

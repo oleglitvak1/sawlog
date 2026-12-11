@@ -86,7 +86,8 @@ jobs:
   generated-mutation:
     # Generated mutants (python/tests/mutant_generator.py) against the survivor ledger.  Pull requests
     # run a seeded sample of 250 of the 1347 mutants (the seed is the PR number, so a run can be
-    # repeated locally).  Runner time: about 2m40s.  The weekly schedule and manual runs do all of
+    # repeated locally).  Runner time: about 2m40s for the oracle sample (measured before the
+    # scripts sample was added to this job).  The weekly schedule and manual runs do all of
     # them, in four parallel shards (the next job).
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
@@ -101,9 +102,15 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python -m tests.generated_mutation_check --sample 250 --seed "$PR_NUMBER"
+      - name: Generated mutants of scripts/check_rules.py (a seeded sample)
+        working-directory: python
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: python -m tests.generated_mutation_check --target scripts --sample 80 --seed "$PR_NUMBER"
 
   generated-mutation-full:
-    # Every generated mutant, split into four shards that run in parallel.  Together they are the
+    # Every generated mutant of the oracle, split into four shards that run in parallel, and all
+    # of scripts/check_rules.py (the tools target is not triaged yet, so it is not run here).  Together they are the
     # full check; a failure names its shard.  A sandbox smoke test: the whole set took about 9
     # minutes on 4 cores.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
@@ -112,12 +119,17 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
+        include:
+          - {target: oracle, shard: "1/4"}
+          - {target: oracle, shard: "2/4"}
+          - {target: oracle, shard: "3/4"}
+          - {target: oracle, shard: "4/4"}
+          - {target: scripts, shard: "1/1"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - name: Generated mutants (shard ${{ matrix.shard }})
+      - name: Generated mutants (${{ matrix.target }}, shard ${{ matrix.shard }})
         working-directory: python
-        run: python -m tests.generated_mutation_check --shard "${{ matrix.shard }}"
+        run: python -m tests.generated_mutation_check --target "${{ matrix.target }}" --shard "${{ matrix.shard }}"

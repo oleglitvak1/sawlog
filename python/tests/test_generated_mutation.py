@@ -8,6 +8,8 @@ import io
 import json
 import os
 import re
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -921,6 +923,146 @@ class Rekey(unittest.TestCase):
     def test_ratchet_message_for_a_missing_entry_points_to_rekey(self):
         problems = gmc.ratchet({"a"}, {}, {"gone": {"id": "gone", "reason": "r"}})
         self.assertIn("--rekey", problems[0])
+
+
+@unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+class Targets(unittest.TestCase):
+    """What the check can be pointed at: the oracle, the scripts, the test tooling itself."""
+
+    def test_names_and_what_each_one_mutates(self):
+        self.assertEqual(sorted(gmc.TARGETS), ["oracle", "scripts", "tools"])
+        self.assertEqual(gmc.TARGETS["oracle"].files, ("sawlog_ref/analyzer.py",))
+        self.assertEqual(gmc.TARGETS["scripts"].files, ("scripts/check_rules.py",))
+        # the tools run from a copy of the whole repo, like the scripts, because their tests look at it
+        self.assertEqual(gmc.TARGETS["tools"].files, ("python/tests/mutation_check.py",))
+        self.assertEqual(gmc.TARGETS["tools"].root, gmc.REPO_ROOT)
+
+    def test_every_target_file_and_ledger_exists_and_the_ledger_loads(self):
+        for name, t in gmc.TARGETS.items():
+            with self.subTest(target=name):
+                for f in t.files:
+                    self.assertTrue((t.root / f).is_file(), f)
+                gmc.load_ledger(t.ledger)  # a missing file is an empty ledger; a bad one raises
+                self.assertTrue(t.ledger.parent.is_dir())
+
+    def test_the_tools_target_gets_more_time_than_the_oracle(self):
+        # a timeout counts as "killed", so a slow survivor must not be cut off
+        self.assertGreater(gmc.TARGETS["tools"].timeout, gmc.TARGETS["oracle"].timeout)
+        self.assertGreaterEqual(gmc.TARGETS["tools"].timeout, 300)
+
+    def test_a_target_that_runs_git_gets_more_memory_than_the_default(self):
+        # git commit fails under the 1 GiB address-space limit (found by the first scripts run)
+        self.assertGreaterEqual(gmc.TARGETS["scripts"].memory_limit, 2 * 1024 ** 3)
+        self.assertEqual(gmc.TARGETS["oracle"].memory_limit, mc.MEMORY_LIMIT_BYTES)
+        # the tools' own tests start nested runs with 3 GiB, and a child cannot raise its limit above its parent's
+        self.assertGreaterEqual(gmc.TARGETS["tools"].memory_limit, 4 * 1024 ** 3)
+
+    def test_ledgers_are_separate_per_target(self):
+        ledgers = [t.ledger for t in gmc.TARGETS.values()]
+        self.assertEqual(len(set(ledgers)), 3)
+
+    def test_check_passes_the_memory_limit_to_the_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = make_project(tmp)
+            (root / "tests" / "test_big.py").write_text(
+                "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_big(self):\n"
+                "        self.assertEqual(len(bytearray(1200 * 1024 * 1024)), 1200 * 1024 * 1024)\n")
+            ledger = Path(tmp) / "l.json"
+            cmd = (sys.executable, "-m", "unittest", "tests.test_big")
+            low = gmc.check(root, [F], ledger, 3, 0, jobs=1, timeout=60, cmd=cmd)
+            high = gmc.check(root, [F], ledger, 3, 0, jobs=1, timeout=60, cmd=cmd, memory_limit=3 * 1024 ** 3)
+        self.assertFalse(low.baseline_ok)
+        self.assertTrue(high.baseline_ok)
+
+    def test_the_tools_suite_runs_with_the_self_skip_switched_off(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "tests").mkdir()
+            (Path(tmp) / "tests" / "__init__.py").write_text("")
+            (Path(tmp) / "tests" / "test_env.py").write_text(
+                "import os, unittest\n\n\nclass T(unittest.TestCase):\n"
+                "    def test_switch_is_off(self):\n        self.assertNotIn('SAWLOG_IN_MUTATION_RUN', os.environ)\n")
+            cmd = gmc.module_command(["tests.test_env"])
+            env = dict(os.environ, SAWLOG_IN_MUTATION_RUN="1")
+            r = subprocess.run(cmd, cwd=tmp, env=env, capture_output=True)
+            self.assertEqual(r.returncode, 0, r.stderr.decode())
+            # and a failing module still fails (failfast, exit code 1)
+            (Path(tmp) / "tests" / "test_env.py").write_text(
+                "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_x(self):\n        self.fail('no')\n")
+            self.assertNotEqual(subprocess.run(cmd, cwd=tmp, env=env, capture_output=True).returncode, 0)
+
+    def test_the_tools_suite_names_every_test_class_of_the_generator_tests_and_ends_with_the_slow_ones(self):
+        import inspect
+        mine = {n for n, c in inspect.getmembers(sys.modules[__name__], inspect.isclass)
+                if issubclass(c, unittest.TestCase) and c.__module__ == __name__ and n != "T"}
+        named = [m.rsplit(".", 1)[1] for m in gmc.TOOLS_TEST_ORDER if m.startswith("tests.test_generated_mutation.")]
+        self.assertEqual(sorted(named), sorted(mine))  # a new test class must be added to the list
+        self.assertEqual(len(named), len(set(named)))
+        self.assertEqual(named[-1], "EndToEnd")  # nested runs take seconds each: last
+        self.assertEqual(gmc.TOOLS_TEST_ORDER[0], "tests.test_mutation_check")
+
+    def test_the_scripts_suite_command_passes_on_the_real_scripts(self):
+        t = gmc.TARGETS["scripts"]
+        r = subprocess.run(t.cmd(), cwd=t.root, capture_output=True, env={**os.environ, mc.IN_MUTATION_RUN: "1"})
+        self.assertEqual(r.returncode, 0, r.stderr.decode()[-300:])
+
+    def test_the_suite_command_can_start_in_a_subdirectory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "sub" / "tests").mkdir(parents=True)
+            (Path(tmp) / "sub" / "tests" / "__init__.py").write_text("")
+            (Path(tmp) / "sub" / "tests" / "test_where.py").write_text(
+                "import os, unittest\n\n\nclass T(unittest.TestCase):\n    def test_cwd(self):\n"
+                "        self.assertEqual(os.path.basename(os.getcwd()), 'sub')\n")
+            ok = subprocess.run(gmc.module_command(["tests.test_where"], chdir="sub"), cwd=tmp, capture_output=True)
+            self.assertEqual(ok.returncode, 0, ok.stderr.decode())
+            bad = subprocess.run(gmc.module_command(["tests.test_where"]), cwd=tmp, capture_output=True)
+            self.assertNotEqual(bad.returncode, 0)  # without chdir the module is not found
+
+    def test_main_passes_the_targets_own_settings_to_check(self):
+        from unittest import mock
+        for name in ("oracle", "scripts", "tools"):
+            t = gmc.TARGETS[name]
+            with self.subTest(target=name), mock.patch.object(gmc, "check") as fake:
+                fake.return_value = gmc.Outcome({}, [], "report")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    gmc.main(["--target", name, "--sample", "5"])
+            args, kw = fake.call_args
+            self.assertEqual((args[0], args[1], args[2]), (t.root, t.files, str(t.ledger)))
+            self.assertEqual(args[6], t.timeout)  # positional: root, files, ledger, sample, seed, jobs, timeout
+            self.assertEqual(kw["cmd"], t.cmd())
+            self.assertEqual(kw["memory_limit"], t.memory_limit)
+
+    def test_main_options_override_the_targets_defaults(self):
+        from unittest import mock
+        with mock.patch.object(gmc, "check") as fake:
+            fake.return_value = gmc.Outcome({}, [], "report")
+            with contextlib.redirect_stdout(io.StringIO()):
+                gmc.main(["--target", "scripts", "--ledger", "L.json", "--timeout", "7", "--sample", "5"])
+        args, _ = fake.call_args
+        self.assertEqual((args[2], args[6]), ("L.json", 7))
+
+    def test_rekey_uses_the_selected_targets_ledger(self):
+        from unittest import mock
+        with mock.patch.object(gmc, "rekey", return_value="done") as fake, contextlib.redirect_stdout(io.StringIO()):
+            gmc.main(["--target", "scripts", "--rekey"])
+        self.assertEqual(fake.call_args[0][2], str(gmc.TARGETS["scripts"].ledger))
+        self.assertEqual(fake.call_args[0][1], gmc.TARGETS["scripts"].files)
+
+    def test_main_target_option(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = gmc.main(["--target", "scripts", "--list"])
+        self.assertEqual(code, 0)
+        self.assertIn("total", out.getvalue())
+        with self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()):
+            gmc.main(["--target", "nope", "--list"])
+        self.assertEqual(cm.exception.code, 2)
+
+    def test_the_real_ledgers_have_no_stale_entries_against_the_current_code(self):
+        for name, t in gmc.TARGETS.items():
+            ids = {m.id for m in mg.generate(t.root, t.files)}
+            for mid in gmc.load_ledger(t.ledger):
+                with self.subTest(target=name, entry=mid):
+                    self.assertIn(mid, ids)
 
 
 @unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")

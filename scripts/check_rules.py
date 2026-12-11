@@ -91,7 +91,7 @@ def changed_files(repo, base):
         out[path.decode("utf-8", "surrogateescape")] = status.decode()[0]
     for path in _git(repo, "ls-files", "--others", "--exclude-standard", "-z").split(b"\0"):
         if path:
-            out.setdefault(path.decode("utf-8", "surrogateescape"), "A")
+            out[path.decode("utf-8", "surrogateescape")] = "A"  # on disk and untracked: also over a "D" from the diff
     return out
 
 

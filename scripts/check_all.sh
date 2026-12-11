@@ -3,8 +3,9 @@
 #
 #   scripts/check_all.sh [BASE] [--quick]
 #
-# BASE is the branch the pull request targets (default origin/main).  --quick skips the two
-# slow mutation checks (the catalogue, a few minutes; the generated sample, a few minutes).
+# BASE is the branch the pull request targets (default origin/main).  --quick skips the three
+# slow mutation checks (the catalogue, the generated sample, and the check_rules.py sample; a few
+# minutes each).
 # CI is the judge: this only saves a round trip.  Differences from CI: the python suite runs
 # once, on whatever python3 is installed (CI uses 3.10 and 3.13); the generated sample uses the
 # seed $PR_NUMBER (default 1), which CI sets to the pull request number; ruff must be exactly
@@ -56,5 +57,8 @@ step "mutation catalogue"
 
 step "generated mutants (a sample, as on pull requests; run the full check when code or tests changed)"
 (cd python && python3 -m tests.generated_mutation_check --sample 250 --seed "${PR_NUMBER:-1}")
+
+step "generated mutants of scripts/check_rules.py (a sample)"
+(cd python && python3 -m tests.generated_mutation_check --target scripts --sample 80 --seed "${PR_NUMBER:-1}")
 
 echo; echo "check_all: OK"

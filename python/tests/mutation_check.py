@@ -103,26 +103,28 @@ def _copy_project(root, dest):
     shutil.copytree(root, dest, ignore=shutil.ignore_patterns("__pycache__", "*.pyc", ".git"))
 
 
-def _limit_memory():  # runs in the child, between fork and exec
-    import resource
-    resource.setrlimit(resource.RLIMIT_AS, (MEMORY_LIMIT_BYTES, MEMORY_LIMIT_BYTES))
+def _limit_memory_to(limit):
+    def apply():  # runs in the child, between fork and exec
+        import resource
+        resource.setrlimit(resource.RLIMIT_AS, (limit, limit))
+    return apply
 
 
-def _run_suite(workdir, cmd, timeout):
+def _run_suite(workdir, cmd, timeout, memory_limit=MEMORY_LIMIT_BYTES):
     """Return (passed, note)."""
     env = {k: v for k, v in os.environ.items() if k not in ("SAWLOG_FUZZ_N", "PYTHONPATH")}
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     env[IN_MUTATION_RUN] = "1"  # lets tests of this tooling skip themselves inside a mutant copy
     try:
         p = subprocess.run(list(cmd), cwd=workdir, env=env, capture_output=True, timeout=timeout,
-                           preexec_fn=_limit_memory if os.name == "posix" else None)
+                           preexec_fn=_limit_memory_to(memory_limit) if os.name == "posix" else None)
     except subprocess.TimeoutExpired:
         return False, "timeout after %ds" % timeout
     tail = (p.stderr or p.stdout).decode("utf-8", "replace").strip().splitlines()
     return p.returncode == 0, (tail[-1] if tail else "")
 
 
-def _evaluate_one(root, mutant, equivalent, cmd, timeout):
+def _evaluate_one(root, mutant, equivalent, cmd, timeout, memory_limit=MEMORY_LIMIT_BYTES):
     t0 = time.monotonic()
     try:
         path = root / mutant.file
@@ -135,12 +137,12 @@ def _evaluate_one(root, mutant, equivalent, cmd, timeout):
         work = Path(tmp) / "proj"
         _copy_project(root, work)
         (work / mutant.file).write_text(mutated, encoding="utf-8")
-        passed, note = _run_suite(work, cmd, timeout)
+        passed, note = _run_suite(work, cmd, timeout, memory_limit)
     status = "survived" if passed else "killed"
     return Result(mutant.id, equivalent, status, note, time.monotonic() - t0)
 
 
-def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600):
+def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600, memory_limit=MEMORY_LIMIT_BYTES):
     """Run the baseline, then every mutant and equivalent in parallel."""
     root = Path(root)
     ids = [m.id for m in list(mutants) + list(equivalents)]
@@ -149,12 +151,12 @@ def evaluate(root, mutants, equivalents, cmd=DEFAULT_CMD, jobs=None, timeout=600
     with tempfile.TemporaryDirectory(prefix="sawlog-mut-") as tmp:
         work = Path(tmp) / "proj"
         _copy_project(root, work)
-        ok, note = _run_suite(work, cmd, timeout)
+        ok, note = _run_suite(work, cmd, timeout, memory_limit)
     if not ok:
         return Report([], False, note)
     tasks = [(m, False) for m in mutants] + [(m, True) for m in equivalents]
     with cf.ThreadPoolExecutor(max_workers=jobs or os.cpu_count() or 2) as pool:
-        futures = [pool.submit(_evaluate_one, root, m, eq, cmd, timeout) for m, eq in tasks]
+        futures = [pool.submit(_evaluate_one, root, m, eq, cmd, timeout, memory_limit) for m, eq in tasks]
         return Report([f.result() for f in futures])
 
 

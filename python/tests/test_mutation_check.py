@@ -96,6 +96,21 @@ class MutationCheck(unittest.TestCase):
         m = mc.Mutant("greedy", "pkg/calc.py", "return a + b", big, "allocates 3 GiB, then adds")
         self.assertEqual(self.status(self.run_all([m]), "greedy"), "killed")
 
+    def test_the_memory_limit_can_be_raised_for_a_suite_that_needs_more(self):
+        (self.root / "tests" / "test_big.py").write_text(
+            "import unittest\n\n\nclass T(unittest.TestCase):\n    def test_big(self):\n"
+            "        self.assertEqual(len(bytearray(1200 * 1024 * 1024)), 1200 * 1024 * 1024)\n")
+        m = mc.Mutant("x", "pkg/calc.py", "return a + b", "return a - b", "r")
+        cmd = (sys.executable, "-m", "unittest", "tests.test_big")
+        default = mc.evaluate(self.root, [m], [], cmd=cmd, jobs=1, timeout=60)
+        self.assertFalse(default.baseline_ok)  # 1200 MiB does not fit the default 1 GiB
+        raised = mc.evaluate(self.root, [m], [], cmd=cmd, jobs=1, timeout=60, memory_limit=3 * 1024 ** 3)
+        self.assertTrue(raised.baseline_ok)
+        # the limit reaches each mutant's run too: a mutant that changes nothing the big test sees survives
+        noop = mc.Mutant("noop", "pkg/calc.py", "return a + b", "return b + a", "same result")
+        self.assertEqual(self.status(mc.evaluate(self.root, [noop], [], cmd=cmd, jobs=1, timeout=60,
+                                                 memory_limit=3 * 1024 ** 3), "noop"), "survived")
+
     def test_mutant_that_does_not_compile_is_an_error_not_a_kill(self):
         m = mc.Mutant("syntax", "pkg/calc.py", "return a + b", "return a +", "broken syntax")
         self.assertEqual(self.status(self.run_all([m]), "syntax"), "error")
