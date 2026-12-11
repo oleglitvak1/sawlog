@@ -111,9 +111,9 @@ jobs:
   generated-mutation-full:
     # Every generated mutant of the oracle, split into four shards that run in parallel, and all
     # of scripts/check_rules.py and of python/tests/mutation_check.py.  The tools suite is slow (a
-    # minute a survivor), so those are weekly only.  Together they are the
-    # full check; a failure names its shard.  A sandbox smoke test: the whole set took about 9
-    # minutes on 4 cores.
+    # minute a survivor), so the tools target runs weekly only; scripts also run as a sample on pull requests.  Together they are the
+    # full check; a failure names its shard.  A sandbox smoke test: the oracle set took about 9
+    # minutes on 4 cores, the tools target 13.
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 120

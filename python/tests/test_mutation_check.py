@@ -223,11 +223,10 @@ class Texts(unittest.TestCase):
         cases = [
             (mc.Mutant("m", "f", "return a + b", "return a + b", "r"), "old and new text are identical"),
             (mc.Mutant("m", "f", "return a * b", "return a", "r"), "old text occurs 0 times, need exactly 1: 'return a * b'"),
-            (mc.Mutant("m", "f", "return", "x", "r"), "old text occurs 1 times, need exactly 1: 'return'"),
+            (mc.Mutant("m", "f", "a", "x", "r"), "old text occurs 3 times, need exactly 1: 'a'"),
             (mc.Mutant("m", "f", ("return a + b", "a + b"), ("x", "y"), "r"), "edits overlap"),
             (mc.Mutant("m", "f", "z" * 80, "y", "r"), "old text occurs 0 times, need exactly 1: %r" % ("z" * 70)),
         ]
-        cases[2] = (mc.Mutant("m", "f", "a", "x", "r"), "old text occurs 3 times, need exactly 1: 'a'")
         for mutant, want in cases:
             with self.subTest(want=want):
                 with self.assertRaises(ValueError) as cm:
@@ -420,6 +419,7 @@ class Main(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIn("0 mutants: 0 killed, 0 survived, 0 errors; 1 equivalent entries: 1 still survive", text)
         code, text = self.run_main("-k", "no-such")
+        self.assertEqual(code, 0)
         self.assertIn("0 mutants: 0 killed, 0 survived, 0 errors; 0 equivalent entries: 0 still survive", text)
 
     def test_timeout_and_cmd_are_passed_on(self):
