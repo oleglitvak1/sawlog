@@ -88,7 +88,7 @@ Mistakes made by the AI drafting model while building the generator and the ratc
 
 Lesson: a machine that explores the mutant space found in one run what rounds of reviewers had been finding one at a time, and the generator itself needed the same treatment (hand mutation of the tool) as the code it checks.
 
-## 6. Generated mutants for the tools (proposed entry, pending owner approval)
+## 6. Generated mutants for the tools (approved by the owner)
 
 Mistakes made by the AI drafting model while pointing the generator at `scripts/check_rules.py`, and what that run found in older code.
 
