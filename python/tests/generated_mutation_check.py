@@ -87,6 +87,13 @@ TOOLS_TEST_ORDER = ["tests.test_mutation_check"] + ["tests.test_generated_mutati
     "GeneratorTests", "Helpers", "PatternTokens", "ClassMembers", "Ratchet", "LedgerFile", "Selection",
     "Rekey", "SuiteCommand", "Targets", "EndToEnd")]
 
+# The comparison and benchmark tools (python/sawlog_bench/), against their own tests, which start real
+# processes: quick modules first, the ones that run the whole harness last.  A test checks that this names every module.
+BENCH_TEST_ORDER = ["tests.test_bench_" + n for n in (
+    "diff", "machine", "record", "impls", "stats_runner", "compare", "bench")]
+BENCH_FILES = tuple("sawlog_bench/%s.py" % n for n in (
+    "bench", "compare", "diff", "impls", "machine", "record", "runner", "stats", "suite"))
+
 TESTS = DEFAULT_ROOT / "tests"
 TARGETS = {
     # The oracle: its suite, failfast, fast modules first.  A suite run is a few seconds.
@@ -104,6 +111,10 @@ TARGETS = {
                     TESTS / "mutation_equivalents_tools.json", 300,
                     module_command(TOOLS_TEST_ORDER, chdir="python"),
                     4 * 1024 ** 3),  # its tests start runs with up to 3 GiB; an unprivileged child cannot exceed its parent's limit
+    # The comparison check and the benchmark harness, against their own tests (step 2).  Their tests start
+    # processes and one allocates 300 MB in a child, so the address-space limit is higher than the default.
+    "bench": Target(DEFAULT_ROOT, BENCH_FILES, TESTS / "mutation_equivalents_bench.json", 300,
+                    module_command(BENCH_TEST_ORDER), 3 * 1024 ** 3),
 }
 
 

@@ -17,6 +17,16 @@ python3 -m tests.make_corpus                    # regenerate tests/corpus/*.log
 python3 -m sawlog_ref.loggen --seed 42 --size tiny --out ../data/tiny.log [--clean] [--no-final-newline]   # the log generator, run from this directory (output is gitignored)
 ```
 
+The comparison check and the benchmark harness (`sawlog_bench`, design doc `docs/step2-design.md`), run from this directory:
+
+```
+python3 -m sawlog_bench.compare [--suite smoke|full] [--impl NAME=TEMPLATE ...] [--only NAME ...] [INPUT ...]   # exit 0 same bytes, 1 mismatch, 2 usage, 3 an implementation failed
+python3 -m sawlog_bench.compare --reports A.json B.json                                                          # compare two saved reports
+python3 -m sawlog_bench.bench [--sizes small,medium] [--repeat N] [--impl NAME=TEMPLATE ...] [--baseline NAME ...] [--note TEXT] [--published]
+```
+
+`--impl rust="target/release/sawlog {input}"` adds an implementation (a command that prints the canonical report; `{out}` is also understood). Put INPUT paths before `--only`, which takes a list. `bench` is a smoke test unless `--published` is given on the owner's own machine and every gate in design doc section 6 holds; smoke records go to `../data/bench/`. Peak memory has a floor: a child's reading never goes below the harness's own peak, so the table shows such a reading as `<=N`. These tools are stdlib only, POSIX only.
+
 Not built yet: the report cache (`--no-cache` is accepted and does nothing).
 
 The generator (`sawlog_ref/loggen.py`, design doc section 6) writes the log and `<out>.manifest.json`, which is what it put in, counted from the hand-written expected template of each message shape. It never calls the analyzer. `--size` is `tiny` (100 KB), `small` (10 MB), `medium` (100 MB), `large` (1 GB) or a number with `KB`, `MB` or `GB` (powers of 1000, at least 100 KB). `tests/test_loggen_e2e.py` requires the analyzer's report to equal the manifest. The generator's own rules are broken by hand in the catalogue (`loggen-*` mutants); the generated-mutant check does not cover it.
