@@ -152,7 +152,7 @@ Content (all invented, no real systems)
 
 Guaranteed and probabilistic events
 - From the seed the generator builds a schedule. Every episode type, every messy kind below (unless `--clean`), at least three one-offs and the late-phase shape each get a byte offset: the late phase at 97% of the target bytes, the long line between 20% and 40%, and everything else spread evenly between 5% and 90%. Each event is emitted at the first line boundary at or after its offset. Events are emitted in offset order, and an event whose offset falls inside an earlier multi-line event waits until that event ends. Nothing but the late phase is scheduled at or after 97%. So even the tiny file contains every kind of event.
-- On top of that, extras are added probabilistically: about 1 in 10,000 lines is a further one-off, and episodes and messy kinds have fixed per-line probabilities.
+- On top of that, extras are added probabilistically: about 1 in 10,000 lines is a further one-off, and episodes and messy kinds have fixed per-line probabilities, the same in every part of the file. A random episode can therefore still be running when a scheduled event's offset passes, the late phase's included. That event then waits until the episode ends, as above, so the late shape may start a few lines after 97% of the target bytes. It still appears at least three times, and a test checks that.
 
 Messy input (on by default). `--clean` removes exactly the kinds in this list. Episodes, including the crash stack trace, stay.
 - Blank lines.

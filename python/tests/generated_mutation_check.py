@@ -35,8 +35,10 @@ from tests import mutation_check as mc
 DEFAULT_ROOT = Path(__file__).resolve().parent.parent  # the python/ directory
 REPO_ROOT = DEFAULT_ROOT.parent
 # A hanging mutant (an endless loop) counts as killed, so keep the limit well above one
-# suite run (about 10 s on a slow runner) but far below the catalogue's 600 s.
-DEFAULT_TIMEOUT = 60
+# suite run but far below the catalogue's 600 s.  A surviving mutant runs every test: about 13 s on a
+# 4-core sandbox and about 2.5 times that on a CI runner with four runs at once (the generator's tests
+# are most of it), and a run that hits the limit looks killed, which makes a ledger entry look stale.
+DEFAULT_TIMEOUT = 150
 # Modules that kill the most mutants cheapest go first and the slow fuzz last, so a kill (failfast)
 # usually stops within a second.  Every test module still runs for a survivor.
 FAST_FIRST = ("test_lines", "test_report", "test_normalize", "test_cli")

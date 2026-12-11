@@ -14,9 +14,12 @@ python3 -m tests.generated_mutation_check --shard 1/4   # one quarter of the mut
 python3 -m tests.generated_mutation_check --rekey  # after a code change moved lines: carry ledger reasons to the moved mutants (never invents one)
 python3 -m tests.generated_mutation_check --list   # mutants per operator, nothing is run
 python3 -m tests.make_corpus                    # regenerate tests/corpus/*.log
+python3 -m sawlog_ref.loggen --seed 42 --size tiny --out ../data/tiny.log [--clean] [--no-final-newline]   # the log generator, run from this directory (output is gitignored)
 ```
 
-Not built yet: the report cache (`--no-cache` is accepted and does nothing) and the generator (`loggen.py`, step 1b).
+Not built yet: the report cache (`--no-cache` is accepted and does nothing).
+
+The generator (`sawlog_ref/loggen.py`, design doc section 6) writes the log and `<out>.manifest.json`, which is what it put in, counted from the hand-written expected template of each message shape. It never calls the analyzer. `--size` is `tiny` (100 KB), `small` (10 MB), `medium` (100 MB), `large` (1 GB) or a number with `KB`, `MB` or `GB` (powers of 1000, at least 100 KB). `tests/test_loggen_e2e.py` requires the analyzer's report to equal the manifest. The generator's own rules are broken by hand in the catalogue (`loggen-*` mutants); the generated-mutant check does not cover it.
 
 Generated mutants: `tests/mutant_generator.py` makes them, `tests/generated_mutation_check.py` runs them and enforces the ledger `tests/mutation_equivalents.json` (every survivor must be listed with a reason, and every entry must still survive). Entry ids hash the replacement text produced by `ast.unparse`, so run the check on Python 3.13, as CI does.
 
