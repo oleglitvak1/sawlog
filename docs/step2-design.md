@@ -1,6 +1,6 @@
 # Step 2 design: the answer comparison and the benchmark harness
 
-Status: draft for the owner's approval. Nothing here is implemented. The open questions are in section 10, each with a recommendation. Where this document says "recommended", the owner has not decided yet.
+Status: approved by the owner, who accepted the recommendation on all 11 open questions (section 10, relayed through the parent session). Nothing here is implemented yet.
 
 This covers plan item 2 in `NOTES.md`. It rests on `docs/step1-oracle-design.md` (sections 7, 8 and 10 especially) and on the code as merged. Two tools come out of it:
 
@@ -263,7 +263,7 @@ The two Python reports had the same SHA-256, which is the comparison check in mi
 
 ## 10. Open questions
 
-Each has a recommendation, and the document above is written as if the recommendations are accepted.
+**Decided: the owner accepted the recommendation on every question below.** The one addition to 2 is that other tools (`lnav`, `angle-grinder` and similar) are run on the owner's machine through `--impl`, not built in. Where the text above or below says "recommended", read "decided".
 
 1. **Where does the code live?** Options: `python/sawlog_bench/` (next to `sawlog_ref`, same test discovery, the mutation tooling already works from `python/`), or a top-level `bench/` directory. *Recommended: `python/sawlog_bench/`.* The Rust benchmark will later call it, which is no reason for it to live outside the Python tree.
 2. **Which baselines?** The set in 4.3: `wc -l` and `rg -c` as floors, `sed | sort | uniq -c` as the one approximate rival, only if on `PATH`. Others considered: `grep -c`, `awk` counting, `lnav`, `angle-grinder`, `klp`. *Recommended: the three above only.* The tools that actually group log lines (`lnav`, `angle-grinder`, and similar) are the fair rivals for step 3 on, but they are not installed here and nothing may be installed. The owner can add them on their own machine with `--impl` as a template, and they would be listed as rivals that are not answer-checked. The write-up must state that no tool produces our exact report.
