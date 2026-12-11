@@ -184,14 +184,20 @@ class Messages(Base):
         self.assertEqual((rc, err), (4, "bench: published run refused: the git tree is not clean\n"))
 
     def test_an_unwritable_output_directory_says_so(self):
-        rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--out", "/proc/nope/x")
+        blocker = self.d / "afile"
+        blocker.write_text("x")
+        rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--out", str(blocker / "sub"))
         self.assertEqual(rc, 2)
-        self.assertTrue(err.startswith("bench: cannot use the output directory: "), err)
+        self.assertEqual(err, "bench: cannot use the output directory: [Errno 20] Not a directory: '%s'\n" % (blocker / "sub"))
 
     def test_the_generator_error_is_reported_with_the_prefix(self):
         rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--sizes", "50KB")
         self.assertEqual(rc, 2)
         self.assertIn("\nbench: the generator failed (--seed 42 --size 50KB --out ", "\n" + err)
+        from sawlog_bench import suite
+        with self.assertRaises(suite.SuiteError) as cm:
+            suite.ensure(suite.GenSpec(42, "50KB", False, False), self.d / "other")
+        self.assertEqual(err.split("\n")[-2], "bench: %s" % str(cm.exception).replace(str(self.d / "other"), str(self.data_dir)))
 
     def test_missing_tools_are_all_named(self):
         empty = self.d / "empty"
@@ -228,7 +234,7 @@ class OptionsAndRecord(Base):
                 with self.subTest(opt=opt, bad=bad), self.assertRaises(SystemExit) as cm, contextlib.redirect_stderr(io.StringIO()) as err:
                     bench.build_parser().parse_args([opt, bad])
                 self.assertEqual(cm.exception.code, 2)
-                self.assertIn("%s: must be positive" % opt, err.getvalue())
+                self.assertTrue(err.getvalue().endswith("error: argument %s: must be positive\n" % opt), err.getvalue())
         a = bench.build_parser().parse_args(["--repeat", "1", "--timeout", "0.5"])
         self.assertEqual((a.repeat, a.timeout), (1, 0.5))
 

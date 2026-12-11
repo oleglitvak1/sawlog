@@ -46,6 +46,7 @@ class RunnerEdges(unittest.TestCase):
         with self.assertRaises(runner.StartError) as cm:
             runner.run(["/nonexistent/prog", "arg"], os.devnull, 5)
         self.assertTrue(str(cm.exception).startswith("cannot start '/nonexistent/prog': "), str(cm.exception))
+        self.assertTrue(str(cm.exception).endswith("'/nonexistent/prog'"), str(cm.exception))  # the OS message, nothing appended
 
     def test_a_timer_that_fires_just_after_the_child_exited_is_not_a_timeout(self):
         # simulate the race: the timer's callback runs after wait4 has returned and before the run is marked done
@@ -170,6 +171,20 @@ class RecordEdges(unittest.TestCase):
         rows = {ln.split(" | ")[0].lstrip("| "): ln for ln in self.table(rec) if ln.startswith("| ") and "median" not in ln and "---" not in ln}
         self.assertEqual(rows["py-scan"], "| py-scan | same-task | 2 | 0.000 | 0.000 | - | - | 31.0 | 2.00 | - | - |  |")
         self.assertEqual(rows["py-re"], "| py-re | same-task | 1 | -1.000 | -1.000 | - | - | 31.0 | 2.00 | - | - | runs: 1 |")
+
+    def test_a_row_with_no_positive_median_has_no_ratio_against_a_good_reference(self):
+        rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]), impl_entry("zero", "same-task", [0.0]),
+                                   impl_entry("neg", "same-task", [-1.0])])
+        rows = {ln.split(" | ")[0].lstrip("| "): ln for ln in self.table(rec) if ln.startswith("| ") and "median" not in ln and "---" not in ln}
+        self.assertTrue(rows["zero"].endswith("| - | - | runs: 1 |"), rows["zero"])
+        self.assertTrue(rows["neg"].endswith("| - | - | runs: 1 |"), rows["neg"])
+        self.assertIn("| 1.00x |", rows["py-scan"])
+
+    def test_several_skipped_implementations_are_listed_with_commas(self):
+        rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]),
+                                   {"name": "a", "class": "floor", "answer_checked": False, "skipped": "not installed: a"},
+                                   {"name": "b", "class": "floor", "answer_checked": False, "skipped": "failed: exit code 7", "failed": True}])
+        self.assertIn("Skipped: a (not installed: a), b (failed: exit code 7)", self.table(rec))
 
     def test_with_nothing_answer_checked_there_is_no_best_same_task(self):
         rec = sample_record(impls=[impl_entry("wc-l", "floor", [2.0, 2.0], checked=False)])
@@ -386,6 +401,8 @@ class DiffEdges(unittest.TestCase):
         self.assertEqual(out.findings, ["templates_total: ref 'x' got 3"])
         out = diff.compare(enc(edited(lambda r: r.update(templates=None, templates_total=3))), enc(BASE))
         self.assertTrue(out.findings[0].startswith("templates: ref None got ["), out.findings)
+        out = diff.compare(enc(edited(lambda r: r.update(templates_total=2))), enc(BASE))
+        self.assertEqual(out.findings, ["templates_total: ref 2 got 3", "ref: templates_total 2 but 3 templates"])
         out = diff.compare(enc(BASE), enc(edited(lambda r: r.update(templates_total=2))))
         self.assertEqual(out.findings, ["templates_total: ref 3 got 2", "got: templates_total 2 but 3 templates"])
 
@@ -456,7 +473,7 @@ class ImplEdges(unittest.TestCase):
             self.assertEqual(" ".join(out.read_text().split()), "1 a <NUM> b <NUM> c <HEX> d <NUM>")
 
     def test_stdout_of_an_out_file_program_does_not_end_up_in_the_report(self):
-        code = "import sys; print('noise'); open(sys.argv[1], 'wb').write(b'report\\n')"
+        code = "import sys; open(sys.argv[1], 'wb').write(b'report\\n'); print('noise', flush=True)"  # noise after the report
         i = impls.parse_impl("o=" + shlex.join([sys.executable, "-c", code, "{out}", "{input}"]))
         with tempfile.TemporaryDirectory() as d:
             out = Path(d) / "o"
