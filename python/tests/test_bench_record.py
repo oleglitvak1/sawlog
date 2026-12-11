@@ -67,6 +67,7 @@ class MarkdownTests(unittest.TestCase):
 
     def test_rows_with_hand_computed_ratios(self):
         lines = self.table(sample_record())
+        self.assertIn("|---|---|---|---|---|---|---|---|---|---|---|---|", lines)
         scan = next(ln for ln in lines if ln.startswith("| py-scan "))
         re_ = next(ln for ln in lines if ln.startswith("| py-re "))
         wc = next(ln for ln in lines if ln.startswith("| wc-l "))

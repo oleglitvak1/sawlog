@@ -2,6 +2,8 @@
 import hashlib
 import json
 
+from sawlog_bench import stats
+
 SCHEMA_VERSION = 1
 KINDS = ("smoke", "published")
 SMOKE_BANNER = "SMOKE TEST: timings from an unverified environment, one-off numbers. Not a benchmark. Do not quote."
@@ -58,7 +60,7 @@ def _flags(entry):
     flags = []
     if entry.get("answer_ok") is False:
         flags.append("WRONG ANSWER")
-    elif entry["stats"]["cv"] is not None and entry["stats"]["cv"] > 0.05 and entry["runs"] > 1:
+    elif stats.is_noisy(entry["stats"]):
         flags.append("noisy")
     if entry["runs"] == 1:
         flags.append("runs: 1")

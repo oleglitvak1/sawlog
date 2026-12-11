@@ -156,6 +156,13 @@ class SuiteTests(unittest.TestCase):
             p1.write_bytes(good[:-5] + b"XXXXX")  # damaged
             suite.ensure(spec, d)
             self.assertEqual(p1.read_bytes(), good)  # regenerated
+            p1.unlink()  # a record without its file is not trusted either
+            suite.ensure(spec, d)
+            self.assertEqual(p1.read_bytes(), good)
+            side.write_text("")  # nor an empty record
+            p1.write_bytes(b"x")
+            suite.ensure(spec, d)
+            self.assertEqual(p1.read_bytes(), good)
             side.unlink()  # a file without its record is not trusted either
             p1.write_bytes(b"x")
             suite.ensure(spec, d)

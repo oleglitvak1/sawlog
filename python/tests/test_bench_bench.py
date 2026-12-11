@@ -103,6 +103,10 @@ class RunTests(Base):
         # warm-up in the given order, then rounds rotated left by one each time
         want = ["a", "b", "c"] + ["a", "b", "c"] + ["b", "c", "a"] + ["c", "a", "b"]
         self.assertEqual(self.logged_input_only(), want)
+        self.assertIn("run 1/3 a", err)
+        self.assertIn("run 3/3 c", err)
+        self.assertNotIn("run 4/3", err)
+        self.assertNotIn("run 0/3", err)
 
     def logged_input_only(self):
         return [ln.split()[0] for ln in self.log.read_text().splitlines() if "100kb" in ln.lower()]
@@ -270,6 +274,15 @@ class RunCountTests(unittest.TestCase):
             entry.warm_hash = "h"
             with self.subTest(extra=extra):
                 self.assertIs(bench.entry_record(entry, "h", 10, None)["rss_exact"], want)
+
+    def test_no_warm_up_means_no_warm_up_hash_in_the_answer_check(self):
+        entry = bench.Entry(impls.parse_impl("x=prog {input}"))
+        entry.runs = [{"wall": 1.0, "cpu": 1.0, "rss": 1, "floor": 1, "sha256": "h"}]
+        self.assertEqual(entry.hashes(), ["h"])
+        entry.warm_hash = "w"
+        self.assertEqual(entry.hashes(), ["w", "h"])
+        entry.warm_hash = None
+        self.assertIs(bench.entry_record(entry, "h", 10, None)["answer_ok"], True)
 
     def test_the_peak_is_the_largest_run_and_the_cpu_the_median(self):
         entry = bench.Entry(impls.parse_impl("x=prog {input}"))

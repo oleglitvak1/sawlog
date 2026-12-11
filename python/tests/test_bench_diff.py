@@ -108,6 +108,9 @@ class DiffTests(unittest.TestCase):
         self.check(edited(lambda r: r["templates"][0]["levels"].update(WARN=1)),
                    ['templates["a <NUM>"].levels.WARN only in got'])
 
+    def test_templates_that_are_not_lists_are_compared_as_values(self):
+        self.check(edited(lambda r: r.update(templates=None)), ["templates: ref %r got None" % BASE["templates"]])
+
     def test_template_order(self):
         # same rows, rows b and c swapped
         def swap(r):
