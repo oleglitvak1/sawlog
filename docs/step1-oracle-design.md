@@ -1,6 +1,6 @@
 # Step 1 design: the Python oracle and the log generator
 
-Status: revised after two independent reviews by a different model (see `docs/errata.md`). Step 1a is implemented in `python/sawlog_ref/analyzer.py`: sections 2 to 5 and 7, except the report cache. The generator (section 6) and the cache are not implemented yet.
+Status: revised after two independent reviews by a different model (see `docs/errata.md`). Step 1a is implemented in `python/sawlog_ref/analyzer.py`: sections 2 to 5 and 7, except the report cache. Step 1b, the generator (section 6), is implemented in `python/sawlog_ref/loggen.py`. The report cache is not implemented yet.
 
 This covers plan item 1 in `NOTES.md`: a plain Python log analyzer and a seeded generator of realistic logs. The analyzer is the speed yardstick and, more importantly, the correctness oracle. The Rust engine must give the same answers on the same bytes. So the rules below are a specification, and any behaviour not written here is a bug in this document, not a freedom for the implementer.
 
@@ -118,7 +118,7 @@ Text encoding (templates and sample text)
 
 ## 6. Generator contract
 
-Command (planned):
+Command:
 
 ```
 python -m sawlog_ref.loggen --seed 42 --size 10MB --out data/small.log [--clean] [--no-final-newline]
@@ -159,7 +159,7 @@ Messy input (on by default). `--clean` removes exactly the kinds in this list. E
 - Truncated lines, cut at an offset drawn from the fixed set {5, 17, 23, 24}. All of these are at or before the end of the 24-byte timestamp, so a truncated line is always unparsed and adds no templates.
 - CRLF line endings on about 1% of lines.
 - Invalid UTF-8: only inside one dedicated message shape, with the bad byte drawn from the fixed set {0x80, 0xC3, 0xFE, 0xFF}. That adds at most four noise templates.
-- One very long line, of length `clamp(size / 100, 4096, 131072)` bytes, placed between 20% and 40% of the target bytes. It is a parsed line of a dedicated shape whose body is letters `g` to `p` and spaces, which no rule rewrites, so the template stays over 256 bytes and the cut is exercised.
+- One very long line, of length `clamp(size / 100, 4096, 131072)` bytes, placed between 20% and 40% of the target bytes. The length is that of the whole line, timestamp and level included, without the line terminator. It is a parsed line of a dedicated shape whose body is letters `g` to `p` and spaces, which no rule rewrites, so the template stays over 256 bytes and the cut is exercised.
 - A missing final newline, only with `--no-final-newline`.
 - No byte order mark is generated. That case is covered by a fixture.
 
@@ -200,16 +200,18 @@ python -m sawlog_ref.analyzer [--normalizer scan|re] [--no-cache] [--out FILE] I
 
 Tests use `unittest` from the standard library, so nothing needs installing. Whole-file expected values are written by a human so the oracle is checked against an independent source. The adversarial and boundary corpus is also kept in the repository (`python/tests/corpus/`). Its files are ordinary valid logs: one test message per line behind a fixed timestamp and `INFO `. So step 2's whole-report diff covers normalization against Rust with no extra interface.
 
-## 9. Planned layout
+## 9. Layout
 
 ```
 python/
-  README.md              short pointer to this document
+  README.md              how to run the tools and the tests
   sawlog_ref/
     analyzer.py          the oracle (scan and re normalizers)
     loggen.py            the generator
   tests/
     corpus/              adversarial and boundary inputs
+    ...                  unit tests, the mutation tooling and its ledgers
+scripts/                 repo rules check and scripts/check_all.sh
 data/                    generated, gitignored
 docs/
   step1-oracle-design.md this document
