@@ -110,7 +110,7 @@ jobs:
 
   generated-mutation-full:
     # Every generated mutant of the oracle, split into four shards that run in parallel, and all
-    # of scripts/check_rules.py and of python/tests/mutation_check.py.  The tools suite is slow (a
+    # of scripts/check_rules.py, of python/tests/mutation_check.py and of python/sawlog_bench (four shards).  The tools suite is slow (a
     # minute a survivor), so the tools target runs weekly only;
     # scripts also run as a sample on pull requests.  Together they are the full check; a failure names its shard.  A sandbox smoke test: the oracle set took about 9
     # minutes on 4 cores, the tools target 13.
@@ -127,6 +127,10 @@ jobs:
           - {target: oracle, shard: "4/4"}
           - {target: scripts, shard: "1/1"}
           - {target: tools, shard: "1/1"}   # mutation_check.py: 13 minutes on 4 cores in a sandbox smoke test
+          - {target: bench, shard: "1/4"}   # python/sawlog_bench: 2236 mutants, about 80 minutes on 4 cores in a sandbox smoke test, so four shards
+          - {target: bench, shard: "2/4"}
+          - {target: bench, shard: "3/4"}
+          - {target: bench, shard: "4/4"}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
