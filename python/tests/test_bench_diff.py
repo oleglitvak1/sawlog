@@ -158,6 +158,17 @@ class DiffTests(unittest.TestCase):
         # CRLF as the line end
         self.assertEqual(diff.compare(text, text[:-1] + b"\r\n").kind, "bytes")
 
+    def test_the_context_is_forty_bytes_on_each_side_of_the_first_difference(self):
+        ref = b'{"a":"' + b"x" * 100 + b'","b":"' + b"y" * 100 + b'"}\n'
+        got = ref.replace(b'","b"', b'", "b"')  # one space after the comma: same JSON value, different bytes
+        n = ref.index(b",") + 1                    # the first byte that differs, counted by hand
+        out = diff.compare(ref, got)
+        self.assertEqual(out.kind, "bytes")
+        self.assertEqual(out.findings[0], "same content, different bytes: first difference at offset %d: ref %s got %s" % (
+            n, ascii(ref[n - 40:n + 40]), ascii(got[n - 40:n + 40])))
+        self.assertEqual(ref[n - 40:n], b"x" * 38 + b'",')   # 40 before, and the next 40 start at the `"` of "b"
+        self.assertEqual(ref[n:n + 40], b'"b":"' + b"y" * 35)
+
     def test_missing_trailing_newline_is_named(self):
         out = diff.compare(enc(BASE), enc(BASE)[:-1])
         self.assertEqual(out.kind, "bytes")

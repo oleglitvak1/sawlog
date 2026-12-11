@@ -30,9 +30,21 @@ STUB = ("import sys,time,os\n"
 # the first call prints the first report and later calls the second
 FLIP = ("import sys,os\n"
         "cnt,rep1,rep2=sys.argv[1:4]\n"
+        "if '100KB' not in sys.argv[4]:\n"        # the startup estimate runs on another file and is not counted
+        "    sys.stdout.buffer.write(open(rep1,'rb').read()); sys.exit(0)\n"
         "n=int(open(cnt).read()) if os.path.exists(cnt) else 0\n"
         "open(cnt,'w').write(str(n+1))\n"
         "sys.stdout.buffer.write(open(rep1 if n==0 else rep2,'rb').read())\n")
+
+
+# prints the first report on its second call only (after the warm-up) and the second report on every other call
+FLIP_SECOND = ("import sys,os\n"
+               "cnt,rep1,rep2=sys.argv[1:4]\n"
+               "if '100KB' not in sys.argv[4]:\n"
+               "    sys.stdout.buffer.write(open(rep1,'rb').read()); sys.exit(0)\n"
+               "n=int(open(cnt).read()) if os.path.exists(cnt) else 0\n"
+               "open(cnt,'w').write(str(n+1))\n"
+               "sys.stdout.buffer.write(open(rep2 if n==1 else rep1,'rb').read())\n")
 
 
 class Base(unittest.TestCase):
@@ -98,9 +110,14 @@ class RunTests(Base):
     def test_the_warm_up_is_not_in_the_statistics(self):
         # the first call of every stub is slow: with a warm-up it never reaches the timings
         cnt = self.d / "cnt"
-        slow_first = ("import sys,os,time\ncnt=sys.argv[1]\nn=int(open(cnt).read()) if os.path.exists(cnt) else 0\n"
-                      "open(cnt,'w').write(str(n+1))\n"
-                      "time.sleep(0.6 if n==0 else 0)\nsys.stdout.buffer.write(open(sys.argv[2],'rb').read())\n")
+        slow_first = ("import sys,os,time\n"
+                      "cnt=sys.argv[1]\n"
+                      "n=0\n"
+                      "if '100KB' in sys.argv[3]:\n"      # the startup estimate runs on another file and is not counted
+                      "    n=int(open(cnt).read()) if os.path.exists(cnt) else 0\n"
+                      "    open(cnt,'w').write(str(n+1))\n"
+                      "time.sleep(0.6 if n==0 and '100KB' in sys.argv[3] else 0)\n"
+                      "sys.stdout.buffer.write(open(sys.argv[2],'rb').read())\n")
         argv = [sys.executable, "-c", slow_first, str(cnt), str(self.d / "a.json"), "{input}"]
         spec = "slow=" + shlex.join(argv)
         rc, out, _ = self.run_bench("--impl", spec, "--impl", self.stub("b"), "--only", "slow", "b", "--no-baselines",
@@ -142,6 +159,32 @@ class RunTests(Base):
                                     "--no-baselines", "--repeat", "2")
         self.assertEqual(rc, 1, out)
         self.assertIn("WRONG ANSWER", out)
+
+    def test_one_wrong_run_in_the_middle_is_caught(self):
+        # b answers wrongly only on its second call, which is its first timed run
+        cnt = self.d / "cnt2"
+        argv = [sys.executable, "-c", FLIP_SECOND, str(cnt), str(self.d / "a.json"), str(self.d / "b.json"), "{input}"]
+        rc, out, _ = self.run_bench("--impl", self.stub("a"), "--impl", "mid=" + shlex.join(argv), "--only", "a", "mid",
+                                    "--no-baselines", "--repeat", "3")
+        self.assertEqual(rc, 1, out)
+        self.assertIs(self.records()[0]["results"][0]["impls"][1]["answer_ok"], False)
+
+    def test_the_reference_hash_comes_from_its_warm_up(self):
+        # the reference prints A when warmed up and B afterwards; b always prints B: against the warm-up b is wrong
+        cnt = self.d / "cnt"
+        argv = [sys.executable, "-c", FLIP, str(cnt), str(self.d / "a.json"), str(self.d / "b.json"), "{input}"]
+        rc, out, _ = self.run_bench("--impl", "flip=" + shlex.join(argv), "--impl", self.stub("b", report="b.json"),
+                                    "--only", "flip", "b", "--no-baselines", "--repeat", "2")
+        self.assertEqual(rc, 1, out)
+        flip, b = self.records()[0]["results"][0]["impls"]
+        self.assertEqual((flip["answer_ok"], b["answer_ok"]), (False, False))
+
+    def test_cpu_time_is_not_wall_time(self):
+        rc, out, _ = self.run_bench("--impl", self.stub("a", delay=0.5), "--only", "a", "--no-baselines", "--repeat", "2")
+        self.assertEqual(rc, 0, out)
+        a = self.records()[0]["results"][0]["impls"][0]
+        self.assertGreaterEqual(a["stats"]["median"], 0.5)
+        self.assertLess(a["cpu_seconds"], 0.3)
 
     def test_failures_exit_3(self):
         bad = "bad=" + shlex.join([sys.executable, "-c", "import sys; sys.exit(7)", "{input}"])
@@ -227,6 +270,14 @@ class RunCountTests(unittest.TestCase):
             entry.warm_hash = "h"
             with self.subTest(extra=extra):
                 self.assertIs(bench.entry_record(entry, "h", 10, None)["rss_exact"], want)
+
+    def test_the_peak_is_the_largest_run_and_the_cpu_the_median(self):
+        entry = bench.Entry(impls.parse_impl("x=prog {input}"))
+        entry.warm_hash = "h"
+        mib = 1024 * 1024
+        entry.runs = [{"wall": 1.0, "cpu": c, "rss": r * mib, "floor": 10 * mib, "sha256": "h"} for c, r in ((0.5, 20), (0.9, 50), (0.7, 30))]
+        rec = bench.entry_record(entry, "h", 10, None)
+        self.assertEqual((rec["peak_rss_bytes"], rec["cpu_seconds"]), (50 * mib, 0.7))
 
     def test_the_default_output_directory(self):
         self.assertEqual(bench.DEFAULT_OUT, impls.PYDIR.parent / "data" / "bench")

@@ -130,6 +130,13 @@ class RunnerTests(unittest.TestCase):
         with self.assertRaises(runner.StartError):
             runner.run(["/nonexistent/prog"], self.out, timeout=5)
 
+    def test_stdin_is_dev_null_and_the_environment_is_inherited_and_extended(self):
+        code = ("import os; n = os.stat('/dev/null'); i = os.fstat(0); "
+                "print(i.st_rdev == n.st_rdev and i.st_mode == n.st_mode, 'PATH' in os.environ, os.environ.get('SAWLOG_T'))")
+        r = runner.run(py(code), self.out, timeout=30, env={"SAWLOG_T": "v"})
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(self.out.read_text().strip(), "True True v")
+
     def test_env_and_cwd_are_applied(self):
         r = runner.run(py("import os; print(os.environ['SAWLOG_T'], os.getcwd())"), self.out, timeout=30,
                        env={"SAWLOG_T": "v"}, cwd=self._t.name)

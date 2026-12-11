@@ -102,6 +102,12 @@ class MarkerTests(unittest.TestCase):
             with self.subTest(want=want):
                 self.assertEqual(self.markers(**kw), [want])
 
+    def test_only_a_container_variable_counts_not_a_name_that_contains_the_word(self):
+        for env in ("mycontainer=1", "container_runtime=x", "NOT_container=1"):
+            with self.subTest(env=env):
+                files = {**BARE["files"], "/proc/1/environ": "A=b\0%s\0" % env}
+                self.assertEqual(self.markers(files=files), [])
+
     def test_docker_names_in_cgroup(self):
         for name in ("docker", "kubepods", "containerd", "lxc"):
             with self.subTest(name=name):
@@ -131,6 +137,12 @@ class CodeTests(unittest.TestCase):
             (Path(d) / "a.py").write_bytes(b"one")
             (Path(d) / "notes.txt").write_bytes(b"ignored")
             want = hashlib.sha256(b"a.py\0one\0b.py\0two\0").hexdigest()
+            order = ["k", "c", "m", "a", "x", "e", "q", "b", "z", "f", "p", "d"]  # no file system lists these sorted
+            with tempfile.TemporaryDirectory() as d2:
+                for name in order:
+                    (Path(d2) / (name + ".py")).write_bytes(name.encode())
+                text = b"".join(n.encode() + b".py\0" + n.encode() + b"\0" for n in sorted(order))
+                self.assertEqual(machine.source_hash(d2), hashlib.sha256(text).hexdigest())
             self.assertEqual(machine.source_hash(d), want)
             (Path(d) / "a.py").write_bytes(b"One")
             self.assertNotEqual(machine.source_hash(d), want)
