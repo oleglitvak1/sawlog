@@ -122,7 +122,7 @@ Mistakes made by the AI drafting model while writing `loggen.py` and its tests. 
 Lesson: the independent record only helps if its inputs are varied enough to reach the rules. Measure how many analyzer mutants it kills, and widen the data where that is realistic. And a pinned hash must never be the only thing that notices a change.
 
 
-## 8. The comparison check and the benchmark harness (step 2) (proposed, not yet approved by the owner)
+## 8. The comparison check and the benchmark harness (step 2) (approved by the owner)
 
 Mistakes made by the AI drafting model while writing `python/sawlog_bench/` and its tests. The first four were caught by running the tests, the rest by the hand-mutation pass and the first generated sample.
 
