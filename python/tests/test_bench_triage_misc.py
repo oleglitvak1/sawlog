@@ -49,8 +49,9 @@ class RunnerEdges(unittest.TestCase):
 
     def test_a_timer_that_fires_just_after_the_child_exited_is_not_a_timeout(self):
         # simulate the race: the timer's callback runs after wait4 has returned and before the run is marked done
+        callbacks = []
         for code, why in (("pass", "exit 0"), ("import os, signal; os.kill(os.getpid(), signal.SIGTERM)", "died of SIGTERM")):
-            callbacks = []
+            callbacks.clear()
 
             class FakeTimer:
                 def __init__(self, interval, fn):
@@ -63,7 +64,7 @@ class RunnerEdges(unittest.TestCase):
                     pass
             real = os.wait4
 
-            def wait4_then_fire(pid, opts, real=real, callbacks=callbacks):
+            def wait4_then_fire(pid, opts, real=real):
                 result = real(pid, opts)
                 callbacks[0]()
                 return result
