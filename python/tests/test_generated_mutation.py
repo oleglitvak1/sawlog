@@ -1057,8 +1057,30 @@ class Targets(unittest.TestCase):
             gmc.main(["--target", "nope", "--list"])
         self.assertEqual(cm.exception.code, 2)
 
+    # The tools' own ledger lists mutants of the very files these tests run against.  Inside a mutant
+    # copy (which has no .git) a mutant of one of its lines changes the ids this test looks for, so the
+    # test would kill every one of those entries itself and none could ever survive.  In a real checkout
+    # (and in CI) the test runs, so a stale tools ledger is caught on a pull request.
+    SELF_HOSTED = ("tools",)
+
+    @staticmethod
+    def inside_a_mutant_copy(repo_root):
+        return not (Path(repo_root) / ".git").exists()
+
+    def test_the_exemption_applies_only_inside_a_mutant_copy(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.inside_a_mutant_copy(tmp))
+            (Path(tmp) / ".git").mkdir()
+            self.assertFalse(self.inside_a_mutant_copy(tmp))
+
+    def test_only_the_target_whose_files_are_the_tests_own_tooling_is_self_hosted(self):
+        for name, t in gmc.TARGETS.items():
+            self.assertEqual(any(f.startswith("python/tests/") for f in t.files), name in self.SELF_HOSTED, name)
+
     def test_the_real_ledgers_have_no_stale_entries_against_the_current_code(self):
         for name, t in gmc.TARGETS.items():
+            if name in self.SELF_HOSTED and self.inside_a_mutant_copy(gmc.REPO_ROOT):
+                continue
             ids = {m.id for m in mg.generate(t.root, t.files)}
             for mid in gmc.load_ledger(t.ledger):
                 with self.subTest(target=name, entry=mid):
