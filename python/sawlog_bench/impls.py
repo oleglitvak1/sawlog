@@ -41,6 +41,12 @@ def parse_impl(spec):
     return Impl(name, template, tools=(template[0],))
 
 
+def parse_rival(spec):
+    """`NAME=COMMAND TEMPLATE` for a tool that does less or other work: timed, never answer-checked."""
+    i = parse_impl(spec)
+    return Impl(i.name, i.template, RIVAL, False, tools=i.tools, empty_ok=True)
+
+
 def expand(impl, input_path, out_path):
     return [t.replace("{input}", str(input_path)).replace("{out}", str(out_path)) for t in impl.template]
 
@@ -102,6 +108,8 @@ class Execution:
 def execute(impl, input_path, out_path, timeout):
     """Run one implementation once.  The output hash is taken after the clock has stopped."""
     argv = expand(impl, input_path, out_path)
+    if os.path.exists(out_path):
+        os.remove(out_path)  # a run that writes nothing must not pass on the file of an earlier run
     stdout_to = os.devnull if uses_out_file(impl) else out_path
     try:
         res = runner.run(argv, stdout_to, timeout, env=impl.env, cwd=impl.cwd)

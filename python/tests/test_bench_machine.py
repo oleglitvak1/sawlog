@@ -173,6 +173,8 @@ class GateTests(unittest.TestCase):
     def test_each_gate_alone(self):
         self.assertEqual(self.problems(code={"commit": "abc", "dirty": True}), ["the git tree is not clean"])
         self.assertEqual(self.problems(code={"commit": None, "dirty": None}), ["the git commit or tree state cannot be read"])
+        self.assertEqual(self.problems(code={"commit": None, "dirty": False}), ["the git commit or tree state cannot be read"])
+        self.assertEqual(self.problems(code={"commit": "abc", "dirty": None}), ["the git commit or tree state cannot be read"])
         self.assertEqual(self.problems(src=fake(files={**BARE["files"], "/.dockerenv": ""})),
                          ["this looks like a container or virtual machine (/.dockerenv)"])
         self.assertEqual(self.problems(repeats={"small": 4}), ["size small runs only 4 times, a published run needs at least 5"])

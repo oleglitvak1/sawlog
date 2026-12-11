@@ -6,6 +6,7 @@ resource.getrusage(RUSAGE_CHILDREN) would give the maximum over all earlier chil
 import hashlib
 import os
 import resource
+import signal
 import subprocess
 import sys
 import threading
@@ -44,24 +45,34 @@ def run(argv, out_path, timeout, env=None, cwd=None):
     with open(out_path, "wb") as out:
         start = time.perf_counter()
         try:
-            proc = subprocess.Popen(argv, stdout=out, stdin=subprocess.DEVNULL, env=full_env, cwd=cwd)
+            proc = subprocess.Popen(argv, stdout=out, stdin=subprocess.DEVNULL, env=full_env, cwd=cwd,
+                                    start_new_session=True)
         except OSError as e:
             raise StartError("cannot start %r: %s" % (argv[0], e)) from e
-        timed_out = threading.Event()
+        lock, state = threading.Lock(), {"done": False, "fired": False}
 
         def kill():
-            timed_out.set()
-            proc.kill()
+            with lock:
+                if state["done"]:
+                    return
+                state["fired"] = True
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)  # the whole group: a pipeline's stages must not outlive the run
+                except ProcessLookupError:
+                    pass
 
         timer = threading.Timer(timeout, kill)
         timer.start()
         try:
             _, status, usage = os.wait4(proc.pid, 0)
         finally:
+            with lock:
+                state["done"] = True
             timer.cancel()
         wall = time.perf_counter() - start
     proc.returncode = os.waitstatus_to_exitcode(status)  # Popen did not reap it itself
-    return RunResult(proc.returncode, timed_out.is_set(), wall, usage.ru_utime, usage.ru_stime,
+    killed = state["fired"] and proc.returncode == -signal.SIGKILL  # not a run that finished just before the timer
+    return RunResult(proc.returncode, killed, wall, usage.ru_utime, usage.ru_stime,
                      rss_bytes(usage.ru_maxrss), floor)
 
 

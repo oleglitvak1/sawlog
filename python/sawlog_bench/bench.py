@@ -54,6 +54,13 @@ def positive_int(s):
     return v
 
 
+def positive_float(s):
+    v = float(s)
+    if v <= 0:
+        raise argparse.ArgumentTypeError("must be positive")
+    return v
+
+
 def build_parser():
     p = argparse.ArgumentParser(prog="python3 -m sawlog_bench.bench", description="Time implementations and baselines.")
     p.add_argument("--sizes", default="small", help="comma list of tiny, small, medium, large, or N KB/MB/GB (default small)")
@@ -62,12 +69,14 @@ def build_parser():
     p.add_argument("--impl", action="append", default=[], metavar="NAME=TEMPLATE")
     p.add_argument("--only", nargs="+", metavar="NAME", help="time only these; the first is the reference")
     p.add_argument("--baseline", nargs="+", metavar="NAME", help="time only these baselines")
+    p.add_argument("--rival", action="append", default=[], metavar="NAME=TEMPLATE",
+                   help="add a tool that does less or other work (lnav, angle-grinder, ...): timed, not answer-checked")
     p.add_argument("--no-baselines", action="store_true")
     p.add_argument("--published", action="store_true", help="a benchmark for the write-up; refused unless every gate holds")
     p.add_argument("--note", help="the conditions of the run, in your own words (required with --published)")
     p.add_argument("--out", default=str(DEFAULT_OUT), metavar="DIR")
     p.add_argument("--data-dir", default=str(suite.PYDIR.parent / "data"), metavar="DIR")
-    p.add_argument("--timeout", type=float, default=3600, metavar="SECONDS")
+    p.add_argument("--timeout", type=positive_float, default=3600, metavar="SECONDS")
     return p
 
 
@@ -127,9 +136,9 @@ def entry_record(e, ref_hash, nbytes, startup):
         return dict(base, skipped="failed: %s" % e.failure, failed=True)
     walls = [r["wall"] for r in e.runs]
     s = stats.summarize(walls)
-    ok = None
-    if impl.answer_checked:
-        ok = ref_hash is not None and all(h == ref_hash for h in e.hashes())
+    ok = None  # nothing to check against when the reference itself failed
+    if impl.answer_checked and ref_hash is not None:
+        ok = all(h == ref_hash for h in e.hashes())
     return dict(base, runs=len(walls), wall_times=walls, stats=s,
                 cpu_seconds=stats.summarize([r["cpu"] for r in e.runs])["median"],
                 peak_rss_bytes=max(r["rss"] for r in e.runs), rss_floor_bytes=max(r["floor"] for r in e.runs),
@@ -168,6 +177,8 @@ def main(argv=None, out=None, src=None, code=None):
             wanted = []
         else:
             wanted = impls.select(all_baselines, args.baseline)
+        wanted = wanted + [impls.parse_rival(r) for r in args.rival]
+        impls.with_extra(chosen, wanted)  # the names must not clash
     except (ValueError, UsageError) as e:
         print("bench: %s" % e, file=sys.stderr)
         return 2
@@ -183,7 +194,11 @@ def main(argv=None, out=None, src=None, code=None):
             return 4
 
     out_dir, data_dir = Path(args.out), Path(args.data_dir)
-    out_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        out_dir.mkdir(parents=True, exist_ok=True)
+    except OSError as e:
+        print("bench: cannot use the output directory: %s" % e, file=sys.stderr)
+        return 2
     mach = machine.collect(src, tools=sorted({t for b in wanted for t in b.tools}))
     started = utc_now()
     inputs, results, failures = [], [], []
@@ -198,7 +213,8 @@ def main(argv=None, out=None, src=None, code=None):
         for size in sizes:
             path = suite.ensure(suite.GenSpec(args.seed, size, False, False), data_dir)
             nbytes = path.stat().st_size
-            inputs.append({"name": path.name, "bytes": nbytes, "sha256": runner.hash_file(path), "seed": args.seed, "size": size})
+            inputs.append({"name": path.name, "bytes": nbytes, "sha256": runner.hash_file(path), "seed": args.seed, "size": size,
+                           "flags": {"clean": False, "no_final_newline": False}})
             log("input %s (%d bytes)" % (path.name, nbytes))
             entries, ref_hash = bench_input(str(path), size, chosen, runnable_baselines, repeats[size], args.timeout, tmp, log)
             recs = [entry_record(e, ref_hash, nbytes, startups.get(e.impl.name)) for e in entries]
@@ -213,6 +229,9 @@ def main(argv=None, out=None, src=None, code=None):
                     wrong = True
                     failures.append("WRONG ANSWER   %s on %s: its report differs from %s" % (e.impl.name, path.name, chosen[0].name))
             results.append({"input": path.name, "impls": recs})
+    except (suite.SuiteError, OSError) as e:
+        print("bench: %s" % e, file=sys.stderr)
+        return 2
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     load = src.loadavg()

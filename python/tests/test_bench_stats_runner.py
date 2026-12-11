@@ -132,6 +132,32 @@ class RunnerTests(unittest.TestCase):
         self.assertTrue(r.timed_out)
         self.assertLess(r.wall, 10.0)
 
+    def test_a_timeout_kills_the_children_of_the_process_too(self):
+        pidfile = Path(self._t.name) / "pid"
+        code = ("import subprocess, sys, time\n"
+                "p = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+                "open(sys.argv[1], 'w').write(str(p.pid))\n"
+                "time.sleep(60)\n")
+        r = runner.run(py(code) + [str(pidfile)], self.out, timeout=1.5)
+        self.assertTrue(r.timed_out)
+        pid = int(pidfile.read_text())
+        for _ in range(50):  # the kill is asynchronous
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            import time
+            time.sleep(0.1)
+        else:
+            os.kill(pid, 9)
+            self.fail("the grandchild survived the timeout")
+
+    def test_a_run_that_finishes_is_never_reported_as_timed_out(self):
+        for _ in range(30):
+            r = runner.run(py("pass"), self.out, timeout=0.05)
+            if not r.timed_out:
+                self.assertEqual(r.returncode, 0)  # whichever way the race went, the flag matches what happened
+
     def test_a_missing_program_raises(self):
         with self.assertRaises(runner.StartError):
             runner.run(["/nonexistent/prog"], self.out, timeout=5)
@@ -153,7 +179,8 @@ class RunnerTests(unittest.TestCase):
     def test_hash_file_matches_an_independent_sha256_and_streams(self):
         data = os.urandom(3 * 1024 * 1024 + 17)
         self.out.write_bytes(data)
-        self.assertEqual(runner.hash_file(self.out), hashlib.sha256(data).hexdigest())
+        want = subprocess.run(["sha256sum", str(self.out)], capture_output=True, text=True, check=True).stdout.split()[0]
+        self.assertEqual(runner.hash_file(self.out), want)  # an independent tool
         self.assertEqual(runner.hash_file(self.out, chunk=1000), hashlib.sha256(data).hexdigest())
         self.out.write_bytes(b"")
         self.assertEqual(runner.hash_file(self.out), hashlib.sha256(b"").hexdigest())

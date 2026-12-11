@@ -199,6 +199,25 @@ class RealImplementations(Base):
         self.assertEqual(code, 0, out + err)
         self.assertIn("%d inputs, %d comparisons passed, 0 mismatches, 0 failures" % (len(corpus), len(corpus)), out)
 
+    def test_a_tiny_generated_file_agrees_too(self):
+        from sawlog_bench import suite
+        tiny = suite.ensure(suite.GenSpec(5, "tiny", False, False), self.d / "data")
+        code, out, err = self.run_main(str(tiny))
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("1 inputs, 1 comparisons passed", out)
+
+    def test_a_relative_input_path_is_made_absolute(self):
+        # the built-in implementations run with another working directory, so a relative path would name another file
+        (self.d / "rel.log").write_bytes(b"2026-01-01T00:00:00.000Z INFO job 1 done\n")
+        old = os.getcwd()
+        os.chdir(self.d)
+        try:
+            code, out, err = self.run_main("rel.log")
+        finally:
+            os.chdir(old)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn(str(self.d / "rel.log"), out)
+
     def test_a_wrapper_that_flips_one_count_is_caught(self):
         code_src = ("import subprocess,sys,json;"
                     "o=subprocess.run([sys.executable,'-m','sawlog_ref.analyzer','--normalizer','re',sys.argv[1]],"

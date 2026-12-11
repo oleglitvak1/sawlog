@@ -7,7 +7,13 @@ from sawlog_bench import stats
 SCHEMA_VERSION = 1
 KINDS = ("smoke", "published")
 SMOKE_BANNER = "SMOKE TEST: timings from an unverified environment, one-off numbers. Not a benchmark. Do not quote."
-REQUIRED = ("schema_version", "kind", "started_utc", "finished_utc", "banner", "code", "machine", "params", "inputs", "results")
+REQUIRED = ("schema_version", "kind", "started_utc", "finished_utc", "banner", "code", "machine", "params", "inputs", "results",
+            "failures")
+TYPES = {"schema_version": int, "kind": str, "started_utc": str, "finished_utc": str, "banner": str, "code": dict,
+         "machine": dict, "params": dict, "inputs": list, "results": list, "failures": list}
+INPUT_KEYS = ("name", "bytes", "sha256", "seed", "size", "flags")
+RAN_KEYS = ("name", "class", "answer_checked", "runs", "wall_times", "stats", "cpu_seconds", "peak_rss_bytes", "rss_floor_bytes",
+            "rss_exact", "startup_seconds", "report_sha256", "answer_ok", "mb_per_s")
 HEADER = ["implementation", "class", "runs", "median s", "min s", "CV", "MB/s", "peak MB", "CPU s",
           "speed vs ref", "speed vs best same-task", "flags"]
 
@@ -29,12 +35,26 @@ def validate(rec):
     problems = ["missing key %s" % k for k in REQUIRED if k not in rec]
     if problems:
         return problems
+    wrong_type = ["%s has the wrong type" % k for k, t in TYPES.items() if not isinstance(rec[k], t) or isinstance(rec[k], bool)]
+    if wrong_type:
+        return wrong_type
     if rec["schema_version"] != SCHEMA_VERSION:
         problems.append("schema_version must be %d" % SCHEMA_VERSION)
     if rec["kind"] not in KINDS:
         problems.append("kind must be smoke or published")
     elif rec["banner"] != banner(rec["kind"], rec["machine"], rec["code"]):
         problems.append("banner does not match the kind")
+    for i in rec["inputs"]:
+        missing = next((k for k in INPUT_KEYS if k not in i), None)
+        if missing:
+            problems.append("input %s: missing %s" % (i.get("name"), missing))
+    for res in rec["results"]:
+        for e in res["impls"]:
+            if "skipped" in e:
+                continue
+            missing = next((k for k in RAN_KEYS if k not in e), None)
+            if missing:
+                problems.append("result %s, %s: missing %s" % (res["input"], e.get("name"), missing))
     return problems
 
 

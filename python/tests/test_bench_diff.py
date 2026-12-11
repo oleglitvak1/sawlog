@@ -1,12 +1,13 @@
 """The structural diff and its explanation (design doc step 2, section 3.3).
 
-Reports are built here with json.dumps, not with the analyzer, and every expected finding is
-written by hand.
+Reports are built here with json.dumps and every expected finding is written by hand; one test starts
+from a real report of the analyzer.
 """
 import copy
 import json
 import os
 import unittest
+from pathlib import Path
 
 from sawlog_bench import diff
 
@@ -197,8 +198,16 @@ class DiffTests(unittest.TestCase):
         out = diff.compare(b"", enc(BASE))
         self.assertEqual((out.kind, out.findings[0]), ("invalid", "ref is empty"))
 
-    def test_every_single_field_edit_is_found(self):
-        """Edit each leaf of a real-looking report in turn: every edit must be reported with its path."""
+    def test_every_single_field_edit_of_a_real_report_is_found_with_its_path(self):
+        """A real report (the analyzer on a corpus file), every leaf edited in turn: each edit must be reported
+        by name, and the unedited report must give no finding.  The edits are made here with json, not by the diff."""
+        from sawlog_ref import analyzer
+        data = Path(__file__).resolve().parent.joinpath("corpus", "table.log").read_bytes()
+        real = analyzer.report_bytes(data)
+        base = json.loads(real)
+        self.assertEqual(diff.compare(real, real).kind, "equal")
+        self.assertEqual(diff.compare(real, json.dumps(base, sort_keys=True, separators=(",", ":")).encode() + b"\n").kind, "equal")
+
         def leaves(obj, path=()):
             if isinstance(obj, dict):
                 for k, v in obj.items():
@@ -209,16 +218,19 @@ class DiffTests(unittest.TestCase):
             else:
                 yield path
         n = 0
-        for path in leaves(BASE):
-            r = copy.deepcopy(BASE)
+        for path in leaves(base):
+            r = copy.deepcopy(base)
             node = r
             for p in path[:-1]:
                 node = node[p]
             old = node[path[-1]]
-            node[path[-1]] = "EDIT" if isinstance(old, str) else (old + 7 if isinstance(old, int) else "EDIT")
+            node[path[-1]] = "EDIT" if not isinstance(old, int) or isinstance(old, bool) else old + 7
+            named = [p for p in path if isinstance(p, str)]
+            # the name that must appear: the last string in the path (a field, or the list for a list element)
+            want = named[-1]
             with self.subTest(path=path):
-                out = diff.compare(enc(BASE), enc(r))
-                self.assertNotEqual(out.kind, "equal")
-                self.assertGreaterEqual(out.total, 1)
+                out = diff.compare(real, enc(r), max_diffs=10_000)
+                self.assertIn(out.kind, ("structure", "invalid"))
+                self.assertTrue(any(want in f for f in out.findings), (want, out.findings[:3]))
                 n += 1
-        self.assertGreater(n, 30)  # the walk really covered the report
+        self.assertGreater(n, 100)  # the walk really covered a large report

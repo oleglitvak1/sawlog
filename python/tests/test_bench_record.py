@@ -27,7 +27,9 @@ def sample_record(kind="smoke", impls=None):
         "schema_version": 1, "kind": kind, "started_utc": "2026-12-11T10:00:00Z", "finished_utc": "2026-12-11T10:05:00Z",
         "banner": record.banner(kind, machine, code), "code": code, "machine": machine,
         "params": {"sizes": ["small"], "seed": 42, "note": None},
-        "inputs": [{"name": "gen-42-small.log", "bytes": 10_000_000, "sha256": "cd" * 32, "seed": 42}],
+        "failures": [],
+        "inputs": [{"name": "gen-42-small.log", "bytes": 10_000_000, "sha256": "cd" * 32, "seed": 42, "size": "small",
+                    "flags": {"clean": False, "no_final_newline": False}}],
         "results": [{"input": "gen-42-small.log", "impls": impls if impls is not None else [
             impl_entry("py-scan", "same-task", [2.0, 2.0, 2.0, 2.0, 2.0]),
             impl_entry("py-re", "same-task", [0.5, 0.5, 0.5, 0.5, 0.75]),
@@ -98,6 +100,11 @@ class MarkdownTests(unittest.TestCase):
         bad = next(ln for ln in self.table(rec) if ln.startswith("| bad "))
         self.assertEqual(bad, "| bad | same-task | 1 | WRONG ANSWER | - | - | - | - | - | - | - | WRONG ANSWER |")
 
+    def test_nothing_is_compared_with_a_reference_whose_own_answer_was_wrong(self):
+        rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0], ok=False), impl_entry("py-re", "same-task", [0.5])])
+        re_ = next(ln for ln in self.table(rec) if ln.startswith("| py-re "))
+        self.assertIn("| - | 1.00x |", re_)
+
     def test_a_wrong_answer_is_not_the_fastest(self):
         rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]), impl_entry("bad", "same-task", [0.001], ok=False)])
         scan = next(ln for ln in self.table(rec) if ln.startswith("| py-scan "))
@@ -129,6 +136,22 @@ class RecordTests(unittest.TestCase):
         self.assertEqual(record.validate(dict(rec, kind="fast")), ["kind must be smoke or published"])
         self.assertEqual(record.validate(dict(rec, schema_version=2)), ["schema_version must be 1"])
         self.assertIn("banner does not match the kind", record.validate(dict(rec, banner="x")))
+
+    def test_schema_types_and_entry_keys_are_pinned(self):
+        rec = sample_record()
+        self.assertEqual(record.validate(rec), [])
+        for key, bad in (("inputs", {}), ("results", "x"), ("params", []), ("machine", None), ("failures", {})):
+            with self.subTest(key=key):
+                self.assertEqual(record.validate(dict(rec, **{key: bad})), ["%s has the wrong type" % key])
+        broken = json.loads(json.dumps(rec))
+        del broken["results"][0]["impls"][0]["wall_times"]
+        self.assertEqual(record.validate(broken), ["result gen-42-small.log, py-scan: missing wall_times"])
+        broken = json.loads(json.dumps(rec))
+        del broken["results"][0]["impls"][3]["skipped"]
+        self.assertEqual(record.validate(broken), ["result gen-42-small.log, rg-count: missing runs"])
+        broken = json.loads(json.dumps(rec))
+        del broken["inputs"][0]["flags"]
+        self.assertEqual(record.validate(broken), ["input gen-42-small.log: missing flags"])
 
     def test_file_stem_uses_utc_time_kind_and_machine_params_id(self):
         rec = sample_record()

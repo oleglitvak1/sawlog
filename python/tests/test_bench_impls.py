@@ -1,5 +1,6 @@
 """Implementation and baseline definitions, and the generated-input suites (design doc step 2, sections 2, 3.1, 4.3)."""
 import os
+import shlex
 import shutil
 import subprocess
 import sys
@@ -91,6 +92,32 @@ class ImplTests(unittest.TestCase):
             f.write_bytes(b"a  ERROR  b\n")
             self.assertIsNone(impls.execute(b, str(f), str(Path(d) / "o"), 30).why)
             self.assertEqual(Path(d, "o").read_text(), "1\n")
+
+    def test_an_out_file_implementation_runs_end_to_end(self):
+        # writes its report to {out}; stdout stays empty
+        code = "import sys; open(sys.argv[1], 'wb').write(b'{}\\n')"
+        i = impls.parse_impl("o=" + shlex.join([sys.executable, "-c", code, "{out}", "{input}"]))
+        with tempfile.TemporaryDirectory() as d:
+            out = str(Path(d) / "o")
+            ex = impls.execute(i, "x", out, 30)
+            self.assertIsNone(ex.why)
+            self.assertEqual(Path(out).read_bytes(), b"{}\n")
+
+    def test_a_stale_output_file_is_not_taken_for_a_new_run(self):
+        # an {out} program that writes only on its first call: the second call must not pass on the first one's file
+        with tempfile.TemporaryDirectory() as d:
+            marker = Path(d) / "marker"
+            code = ("import sys, os\nif not os.path.exists(sys.argv[2]):\n"
+                    "    open(sys.argv[2], 'w').close(); open(sys.argv[1], 'wb').write(b'{}\\n')\n")
+            i = impls.parse_impl("o=" + shlex.join([sys.executable, "-c", code, "{out}", str(marker), "{input}"]))
+            out = str(Path(d) / "o")
+            self.assertIsNone(impls.execute(i, "x", out, 30).why)
+            self.assertEqual(impls.execute(i, "x", out, 30).why, "empty output")  # it wrote nothing this time
+
+    def test_an_out_file_implementation_that_never_creates_its_file_fails_cleanly(self):
+        i = impls.parse_impl("o=" + shlex.join([sys.executable, "-c", "pass", "{out}", "{input}"]))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(impls.execute(i, "x", str(Path(d) / "o"), 30).why, "empty output")
 
     def test_an_answer_checked_implementation_with_no_output_fails(self):
         i = impls.parse_impl("e=true {input}")

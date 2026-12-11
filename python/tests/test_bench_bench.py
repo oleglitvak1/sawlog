@@ -190,6 +190,53 @@ class RunTests(Base):
         self.assertGreaterEqual(a["stats"]["median"], 0.5)
         self.assertLess(a["cpu_seconds"], 0.3)
 
+    def test_a_failing_reference_does_not_make_the_others_wrong(self):
+        bad = "bad=" + shlex.join([sys.executable, "-c", "import sys; sys.exit(7)", "{input}"])
+        rc, out, _ = self.run_bench("--impl", bad, "--impl", self.stub("a"), "--only", "bad", "a", "--no-baselines", "--repeat", "2")
+        self.assertEqual(rc, 3, out)
+        self.assertNotIn("WRONG ANSWER", out)
+        a = self.records()[0]["results"][0]["impls"][1]
+        self.assertIsNone(a["answer_ok"])  # nothing to check it against
+
+    def test_a_rival_added_on_the_command_line_is_timed_and_not_answer_checked(self):
+        rc, out, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--repeat", "2",
+                                      "--rival", "other=" + shlex.join([sys.executable, "-c", "print('not our report')", "{input}"]))
+        self.assertEqual(rc, 0, out + err)
+        a, other = self.records()[0]["results"][0]["impls"]
+        self.assertEqual((other["name"], other["class"], other["answer_checked"], other["answer_ok"]), ("other", "rival", False, None))
+        self.assertIn("not answer-checked", out)
+        self.assertEqual(self.records()[0]["params"]["baselines"], ["other"])
+
+    def test_a_bad_rival_spec_exits_2(self):
+        self.assertEqual(self.run_bench("--rival", "nope")[0], 2)
+
+    def test_an_out_file_implementation_is_checked_on_every_run(self):
+        # writes its report to {out}, but only on its first call: the later runs wrote nothing
+        marker = self.d / "marker"
+        code = ("import sys, os\n"
+                "def report(): open(sys.argv[1], 'wb').write(open(sys.argv[4], 'rb').read())\n"
+                "if '100KB' not in sys.argv[3]:\n"           # the startup estimate runs on another file
+                "    report(); sys.exit(0)\n"
+                "if os.path.exists(sys.argv[2]):\n"          # every call on the benchmark input after the first
+                "    sys.exit(0)\n"
+                "open(sys.argv[2], 'w').close(); report()\n")
+        lazy = "lazy=" + shlex.join([sys.executable, "-c", code, "{out}", str(marker), "{input}", str(self.d / "a.json")])
+        rc, out, _ = self.run_bench("--impl", self.stub("a"), "--impl", lazy, "--only", "a", "lazy", "--no-baselines", "--repeat", "3")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("FAILED   lazy", out)
+        self.assertIn("empty output", out)
+
+    def test_an_input_the_generator_rejects_and_an_unwritable_output_exit_2(self):
+        for args in (["--sizes", "50KB"], ["--out", "/proc/nope/x"], ["--timeout", "-1"], ["--timeout", "0"]):
+            with self.subTest(args=args):
+                rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", *args)
+                self.assertEqual(rc, 2)
+                self.assertTrue(err)
+
+    def test_inputs_record_their_flags(self):
+        self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--repeat", "2")
+        self.assertEqual(self.records()[0]["inputs"][0]["flags"], {"clean": False, "no_final_newline": False})
+
     def test_failures_exit_3(self):
         bad = "bad=" + shlex.join([sys.executable, "-c", "import sys; sys.exit(7)", "{input}"])
         rc, out, _ = self.run_bench("--impl", self.stub("a"), "--impl", bad, "--only", "a", "bad", "--no-baselines", "--repeat", "2")
@@ -327,6 +374,15 @@ class PublishedTests(Base):
         rec = self.records()[0]
         self.assertEqual((rec["kind"], rec["params"]["note"], rec["code"]["commit"]), ("published", "plugged in, quiet", self.GOOD["commit"]))
         self.assertIn("-published-", next(self.out_dir.glob("*.json")).name)
+
+    def test_a_failure_leaves_no_published_record_either(self):
+        bad = "bad=" + shlex.join([sys.executable, "-c", "import sys; sys.exit(7)", "{input}"])
+        rc, out, _ = self.run_bench("--impl", self.stub("a"), "--impl", bad, "--only", "a", "bad", "--no-baselines",
+                                    "--published", "--repeat", "5", "--note", "n", src=fake(**BARE), code=self.GOOD)
+        self.assertEqual(rc, 3)
+        self.assertEqual(list(self.out_dir.glob("*published*")), [])
+        self.assertNotIn("PUBLISHED BENCHMARK", out)
+        self.assertEqual(self.records()[0]["kind"], "smoke")
 
     def test_a_wrong_answer_leaves_no_published_record(self):
         rc, out, _ = self.run_bench("--impl", self.stub("a"), "--impl", self.stub("b", report="b.json"), "--only", "a", "b",
