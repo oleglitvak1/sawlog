@@ -152,6 +152,12 @@ class RunnerTests(unittest.TestCase):
             os.kill(pid, 9)
             self.fail("the grandchild survived the timeout")
 
+    def test_the_timer_does_not_keep_the_process_alive_after_a_fast_run(self):
+        # a timer left running would hold the interpreter open until the timeout, an hour by default
+        code = ("import sys\nsys.path.insert(0, %r)\nfrom sawlog_bench import runner\n"
+                "runner.run([sys.executable, '-c', 'pass'], '/dev/null', 600)\n" % str(PYDIR))
+        subprocess.run([sys.executable, "-c", code], timeout=60, check=True)
+
     def test_a_run_that_finishes_is_never_reported_as_timed_out(self):
         for _ in range(30):
             r = runner.run(py("pass"), self.out, timeout=0.05)

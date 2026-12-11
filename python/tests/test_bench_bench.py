@@ -227,7 +227,7 @@ class RunTests(Base):
         self.assertIn("empty output", out)
 
     def test_an_input_the_generator_rejects_and_an_unwritable_output_exit_2(self):
-        for args in (["--sizes", "50KB"], ["--out", "/proc/nope/x"], ["--timeout", "-1"], ["--timeout", "0"]):
+        for args in (["--sizes", "50KB"], ["--out", "/proc/nope/x"], ["--data-dir", "/proc/nope/data"], ["--timeout", "-1"], ["--timeout", "0"]):
             with self.subTest(args=args):
                 rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", *args)
                 self.assertEqual(rc, 2)
