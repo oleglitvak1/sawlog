@@ -78,6 +78,25 @@ class ImplTests(unittest.TestCase):
             wc = next(b for b in impls.baselines() if b.name == "wc-l")
             self.assertEqual(impls.missing_tools(wc, path=d), [])
 
+    def test_a_baseline_that_prints_nothing_is_not_a_failure(self):
+        # rg -c prints nothing and exits 1 when no line matches; a floor tool's output is never checked
+        if shutil.which("rg") is None:
+            self.skipTest("rg missing")
+        b = next(b for b in impls.baselines() if b.name == "rg-count")
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "in.log"
+            f.write_bytes(b"nothing here\n")
+            ex = impls.execute(b, str(f), str(Path(d) / "o"), 30)
+            self.assertIsNone(ex.why)
+            f.write_bytes(b"a  ERROR  b\n")
+            self.assertIsNone(impls.execute(b, str(f), str(Path(d) / "o"), 30).why)
+            self.assertEqual(Path(d, "o").read_text(), "1\n")
+
+    def test_an_answer_checked_implementation_with_no_output_fails(self):
+        i = impls.parse_impl("e=true {input}")
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(impls.execute(i, "x", str(Path(d) / "o"), 30).why, "empty output")
+
     def test_sed_sort_uniq_on_a_hand_written_file(self):
         if any(shutil.which(t) is None for t in ("sh", "sed", "sort", "uniq")):
             self.skipTest("tools missing")

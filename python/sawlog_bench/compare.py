@@ -12,7 +12,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from sawlog_bench import diff, impls, runner, suite
+from sawlog_bench import diff, impls, suite
 
 DEFAULT_TIMEOUT = 3600
 DEFAULT_DATA_DIR = suite.PYDIR.parent / "data"
@@ -24,22 +24,8 @@ class UsageError(Exception):
 
 def run_impl(impl, input_path, out_path, timeout):
     """Run one implementation.  Returns (hash, None) or (None, reason)."""
-    argv = impls.expand(impl, input_path, out_path)
-    to_file = impls.uses_out_file(impl)
-    stdout_to = os.devnull if to_file else out_path
-    try:
-        result = runner.run(argv, stdout_to, timeout, env=impl.env, cwd=impl.cwd)
-    except runner.StartError as e:
-        return None, str(e)
-    if result.timed_out:
-        return None, "timed out after %g seconds" % timeout
-    if result.returncode < 0:
-        return None, "killed by signal %d" % -result.returncode
-    if result.returncode not in impl.ok_codes:
-        return None, "exit code %d" % result.returncode
-    if not os.path.exists(out_path) or os.path.getsize(out_path) == 0:
-        return None, "empty output"
-    return runner.hash_file(out_path), None
+    ex = impls.execute(impl, input_path, out_path, timeout)
+    return ex.sha256, ex.why
 
 
 class Tally:
