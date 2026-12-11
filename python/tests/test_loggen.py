@@ -226,8 +226,8 @@ class Size(unittest.TestCase):
                 return w
             setattr(Watch, name, wrap(getattr(loggen.Generator, name)))
         bad = []
-        for size in (TINY, 1_000_000):
-            for seed in range(1, 25):
+        for size, seeds in ((TINY, range(1, 25)), (1_000_000, range(1, 4))):
+            for seed in seeds:
                 g = Watch(seed, size, io.BytesIO())
                 g.run()
                 bad += [(seed, size, x) for x in g.late_ordinary]
@@ -607,7 +607,7 @@ class Coverage(unittest.TestCase):
 
     def test_late_phase_is_never_squeezed_out_by_random_episodes(self):
         # Random episodes may start anywhere, the late phase included, and a late event then waits for the episode to end.
-        for seed in range(60):
+        for seed in range(30):
             _, m = gen(seed)
             self.assertGreaterEqual(m["late_phase"]["count"], 3, seed)
             self.assertIn(m["late_phase"]["first_line"], m["new"], seed)

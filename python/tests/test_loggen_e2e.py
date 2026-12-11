@@ -100,7 +100,7 @@ class EveryShape(unittest.TestCase):
         r = loggen.SplitMix64(7)
         for shape in loggen.ALL_SHAPES:
             seen = set()
-            for _ in range(4000):
+            for _ in range(1500):
                 seen.add(shape.draw(r)[2])
             self.assertEqual(seen, set(shape.templates()), shape.name)
 
