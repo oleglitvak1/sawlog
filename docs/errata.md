@@ -103,7 +103,7 @@ Mistakes made by the AI drafting model while pointing the generator at `scripts/
 
 Lesson: a ledger reason is a claim about every input, and a reviewer who rebuilds the mutants can test it. State what was run next to each reason, and validate the probe on mutants that are known to be killed before believing "no difference".
 
-## 7. The log generator (step 1b), proposed entry, not yet approved by the owner
+## 7. The log generator (step 1b) (approved by the owner)
 
 Mistakes made by the AI drafting model while writing `loggen.py` and its tests. The first three were caught by running the tests, the fourth by reading them, the next three by mutation, and the last by the PR review.
 
