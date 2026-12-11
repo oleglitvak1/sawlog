@@ -1057,8 +1057,19 @@ class Targets(unittest.TestCase):
             gmc.main(["--target", "nope", "--list"])
         self.assertEqual(cm.exception.code, 2)
 
+    # The tools' own ledger lists mutants of the very files these tests run. A mutant of one of its lines
+    # changes the ids this test looks for, so the test would kill every one of those entries itself and
+    # none could ever survive.  The ratchet of the check reports stale entries for that target instead.
+    SELF_HOSTED = ("tools",)
+
+    def test_only_the_target_whose_files_are_the_tests_own_tooling_is_exempt_from_the_ledger_check(self):
+        for name, t in gmc.TARGETS.items():
+            self.assertEqual(any(f.startswith("python/tests/") for f in t.files), name in self.SELF_HOSTED, name)
+
     def test_the_real_ledgers_have_no_stale_entries_against_the_current_code(self):
         for name, t in gmc.TARGETS.items():
+            if name in self.SELF_HOSTED:
+                continue
             ids = {m.id for m in mg.generate(t.root, t.files)}
             for mid in gmc.load_ledger(t.ledger):
                 with self.subTest(target=name, entry=mid):
