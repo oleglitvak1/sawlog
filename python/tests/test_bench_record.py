@@ -4,6 +4,7 @@ import os
 import unittest
 
 from sawlog_bench import record, stats
+
 from tests import mutation_check as mc
 
 SKIP = unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
@@ -66,9 +67,9 @@ class MarkdownTests(unittest.TestCase):
 
     def test_rows_with_hand_computed_ratios(self):
         lines = self.table(sample_record())
-        scan = next(l for l in lines if l.startswith("| py-scan "))
-        re_ = next(l for l in lines if l.startswith("| py-re "))
-        wc = next(l for l in lines if l.startswith("| wc-l "))
+        scan = next(ln for ln in lines if ln.startswith("| py-scan "))
+        re_ = next(ln for ln in lines if ln.startswith("| py-re "))
+        wc = next(ln for ln in lines if ln.startswith("| wc-l "))
         # median 2.0, min 2.0, cv 0, 10 MB / 2 s = 5.0 MB/s, 31 MB, cpu 2.00, ref 1.00x, best (0.5 / 2.0) = 0.25x
         self.assertEqual(scan, "| py-scan | same-task | 5 | 2.000 | 2.000 | 0.0% | 5.0 | 31.0 | 2.00 | 1.00x | 0.25x |  |")
         # values 0.5 x4 and 0.75: mean 0.55, sum of squares 4*0.05**2 + 0.2**2 = 0.05, sample variance 0.0125,
@@ -81,17 +82,17 @@ class MarkdownTests(unittest.TestCase):
 
     def test_skipped_baselines_are_listed_not_tabled(self):
         lines = self.table(sample_record())
-        self.assertFalse(any(l.startswith("| rg-count") for l in lines))
+        self.assertFalse(any(ln.startswith("| rg-count") for ln in lines))
         self.assertIn("Skipped: rg-count (not installed)", lines)
 
     def test_a_wrong_answer_has_no_numbers(self):
         rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]), impl_entry("bad", "same-task", [1.0], ok=False)])
-        bad = next(l for l in self.table(rec) if l.startswith("| bad "))
+        bad = next(ln for ln in self.table(rec) if ln.startswith("| bad "))
         self.assertEqual(bad, "| bad | same-task | 1 | WRONG ANSWER | - | - | - | - | - | - | - | WRONG ANSWER |")
 
     def test_a_wrong_answer_is_not_the_fastest(self):
         rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]), impl_entry("bad", "same-task", [0.001], ok=False)])
-        scan = next(l for l in self.table(rec) if l.startswith("| py-scan "))
+        scan = next(ln for ln in self.table(rec) if ln.startswith("| py-scan "))
         self.assertIn("| 1.00x | 1.00x |", scan)
 
     def test_the_header_line_and_machine_line(self):
@@ -134,3 +135,13 @@ class RecordTests(unittest.TestCase):
         rec2 = sample_record()
         rec2["params"]["seed"] = 43
         self.assertNotEqual(record.run_id(rec2), ident)
+        rec3 = sample_record()
+        rec3["machine"].update(cores=8)
+        self.assertNotEqual(record.run_id(rec3), ident)
+        # two runs of the same setup differ in load, and must still sort together
+        rec4 = sample_record()
+        rec4["machine"].update(load_before=[0.1, 0.1, 0.1], load_after=[2.0, 2.0, 2.0])
+        rec5 = sample_record()
+        rec5["machine"].update(load_before=[5.0, 5.0, 5.0], load_after=None)
+        self.assertEqual(record.run_id(rec4), ident)
+        self.assertEqual(record.run_id(rec5), ident)

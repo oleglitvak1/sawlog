@@ -25,6 +25,7 @@ class Impl:
     ok_codes: tuple = (0,)    # exit codes that count as success
     tools: tuple = ()         # programs that must be on PATH
     empty_ok: bool = False    # an empty output is fine (a floor tool that found nothing)
+    slow: bool = False        # one timed run and no warm-up at size large
 
 
 def parse_impl(spec):
@@ -51,7 +52,7 @@ def uses_out_file(impl):
 def builtin():
     py = str(PYDIR)
     base = [sys.executable, "-m", "sawlog_ref.analyzer", "--normalizer"]
-    return [Impl("py-" + n, base + [n, "--no-cache", "{input}"], cwd=py) for n in ("scan", "re")]
+    return [Impl("py-" + n, base + [n, "--no-cache", "{input}"], cwd=py, slow=True) for n in ("scan", "re")]
 
 
 def with_extra(base, extra):

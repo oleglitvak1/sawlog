@@ -36,8 +36,12 @@ def validate(rec):
     return problems
 
 
+VOLATILE_MACHINE_KEYS = ("load_before", "load_after")  # they differ on every run of the same machine and setup
+
+
 def run_id(rec):
-    text = json.dumps({"machine": rec["machine"], "params": rec["params"]}, sort_keys=True, separators=(",", ":"))
+    machine = {k: v for k, v in rec["machine"].items() if k not in VOLATILE_MACHINE_KEYS}
+    text = json.dumps({"machine": machine, "params": rec["params"]}, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()[:8]
 
 
@@ -98,5 +102,7 @@ def render_markdown(rec):
         if skipped:
             out += ["", "Skipped: " + ", ".join(skipped)]
         out.append("")
+    if rec.get("failures"):
+        out += ["Failures:"] + ["- " + f for f in rec["failures"]] + [""]
     out.append(rec["banner"])
     return "\n".join(out) + "\n"
