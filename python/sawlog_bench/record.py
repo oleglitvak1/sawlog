@@ -81,7 +81,7 @@ def _rows(impls):
         rows.append([
             e["name"], e["class"], str(e["runs"]), "%.3f" % s["median"], "%.3f" % s["min"],
             _fmt(None if s["cv"] is None else 100 * s["cv"], "%.1f%%"), _fmt(e["mb_per_s"], "%.1f"),
-            _fmt(e["peak_rss_bytes"] / 1e6, "%.1f"), _fmt(e["cpu_seconds"], "%.2f"),
+            ("" if e["rss_exact"] else "<=") + "%.1f" % (e["peak_rss_bytes"] / 1e6), _fmt(e["cpu_seconds"], "%.2f"),
             _fmt(ref / s["median"] if ref and s["median"] > 0 else None, "%.2fx"),
             _fmt(best / s["median"] if best and s["median"] > 0 else None, "%.2fx"), _flags(e)])
     return rows

@@ -5,6 +5,7 @@ resource.getrusage(RUSAGE_CHILDREN) would give the maximum over all earlier chil
 """
 import hashlib
 import os
+import resource
 import subprocess
 import sys
 import threading
@@ -23,7 +24,12 @@ class RunResult:
     wall: float
     user: float
     system: float
-    maxrss: int  # bytes
+    maxrss: int  # bytes: the child's peak, but never below `floor`
+    floor: int   # bytes: this process's own peak when the child was started
+
+
+# After fork and exec the child's ru_maxrss still holds its parent's peak (the kernel keeps the old
+# address space's high-water mark across exec).  So a reading at or below `floor` only says "at most".
 
 
 def rss_bytes(value, platform=None):
@@ -34,6 +40,7 @@ def rss_bytes(value, platform=None):
 def run(argv, out_path, timeout, env=None, cwd=None):
     """Run argv with stdout sent to out_path; wait at most `timeout` seconds, then kill it."""
     full_env = None if env is None else {**os.environ, **env}
+    floor = rss_bytes(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
     with open(out_path, "wb") as out:
         start = time.perf_counter()
         try:
@@ -55,7 +62,7 @@ def run(argv, out_path, timeout, env=None, cwd=None):
         wall = time.perf_counter() - start
     proc.returncode = os.waitstatus_to_exitcode(status)  # Popen did not reap it itself
     return RunResult(proc.returncode, timed_out.is_set(), wall, usage.ru_utime, usage.ru_stime,
-                     rss_bytes(usage.ru_maxrss))
+                     rss_bytes(usage.ru_maxrss), floor)
 
 
 def hash_file(path, chunk=1 << 20):

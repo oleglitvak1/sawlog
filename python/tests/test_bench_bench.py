@@ -112,13 +112,16 @@ class RunTests(Base):
         self.assertLess(max(slow["wall_times"]), 0.5)
 
     def test_known_sleep_shows_in_median_and_memory_in_peak(self):
-        rc, out, _ = self.run_bench("--impl", self.stub("a", delay=0.3, mb=48), "--impl", self.stub("b"),
+        rc, out, _ = self.run_bench("--impl", self.stub("a", delay=0.3, mb=256), "--impl", self.stub("b"),
                                     "--only", "a", "b", "--no-baselines", "--repeat", "3")
         self.assertEqual(rc, 0, out)
         a, b = self.records()[0]["results"][0]["impls"]
         self.assertGreaterEqual(a["stats"]["median"], 0.3)
-        self.assertGreaterEqual(a["peak_rss_bytes"], 48 * 1024 * 1024)
+        self.assertGreaterEqual(a["peak_rss_bytes"], 256 * 1024 * 1024)
+        self.assertTrue(a["rss_exact"])
         self.assertLess(b["peak_rss_bytes"], a["peak_rss_bytes"])
+        self.assertFalse(b["rss_exact"])  # 1 MB is below the harness's own peak, so it reads as the floor
+        self.assertLess(b["peak_rss_bytes"] - b["rss_floor_bytes"], 1024 * 1024)
         self.assertGreaterEqual(a["startup_seconds"], 0.3)
 
     def test_wrong_answer_is_exit_1_and_has_no_number(self):
@@ -215,6 +218,15 @@ class RunCountTests(unittest.TestCase):
         self.assertEqual(bench.runs_for(scan, "large", 3), (1, False))   # one run, no warm-up
         self.assertEqual(bench.runs_for(scan, "medium", 5), (5, True))
         self.assertEqual(bench.runs_for(other, "large", 3), (3, True))
+
+    def test_a_memory_reading_within_a_megabyte_of_the_floor_is_not_exact(self):
+        entry = bench.Entry(impls.parse_impl("x=prog {input}"))
+        mib = 1024 * 1024
+        for extra, want in ((0, False), (mib, False), (mib + 1, True), (50 * mib, True)):
+            entry.runs = [{"wall": 1.0, "cpu": 1.0, "rss": 100 * mib + extra, "floor": 100 * mib, "sha256": "h"}]
+            entry.warm_hash = "h"
+            with self.subTest(extra=extra):
+                self.assertIs(bench.entry_record(entry, "h", 10, None)["rss_exact"], want)
 
     def test_the_default_output_directory(self):
         self.assertEqual(bench.DEFAULT_OUT, impls.PYDIR.parent / "data" / "bench")

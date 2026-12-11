@@ -10,12 +10,12 @@ from tests import mutation_check as mc
 SKIP = unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 
 
-def impl_entry(name, klass, times, checked=True, ok=True, rss=31_000_000, cpu=2.0, skipped=None):
+def impl_entry(name, klass, times, checked=True, ok=True, rss=31_000_000, cpu=2.0, skipped=None, exact=True):
     if skipped:
         return {"name": name, "class": klass, "answer_checked": checked, "skipped": skipped}
     s = stats.summarize(times)
     return {"name": name, "class": klass, "answer_checked": checked, "runs": len(times), "wall_times": times,
-            "stats": s, "cpu_seconds": cpu, "peak_rss_bytes": rss, "startup_seconds": 0.05,
+            "stats": s, "cpu_seconds": cpu, "peak_rss_bytes": rss, "rss_floor_bytes": 20_000_000, "rss_exact": exact, "startup_seconds": 0.05,
             "report_sha256": "ab" * 32 if checked else None, "answer_ok": ok if checked else None,
             "mb_per_s": stats.mb_per_s(10_000_000, s["median"])}
 
@@ -79,6 +79,13 @@ class MarkdownTests(unittest.TestCase):
         # a floor: 2.0 / 0.01 = 200.00x ref, 50.00x best, one run, not answer-checked
         self.assertIn("| wc-l | floor | 1 | 0.010 | 0.010 | 0.0% | 1000.0 |", wc)
         self.assertTrue(wc.endswith("| 200.00x | 50.00x | runs: 1, not answer-checked |"), wc)
+
+    def test_a_memory_reading_at_the_harness_floor_is_an_upper_bound(self):
+        rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0], rss=20_000_000, exact=False)])
+        row = next(ln for ln in self.table(rec) if ln.startswith("| py-scan "))
+        self.assertIn("| <=20.0 |", row)
+        rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0], rss=20_000_000)])
+        self.assertIn("| 20.0 |", next(ln for ln in self.table(rec) if ln.startswith("| py-scan ")))
 
     def test_skipped_baselines_are_listed_not_tabled(self):
         lines = self.table(sample_record())

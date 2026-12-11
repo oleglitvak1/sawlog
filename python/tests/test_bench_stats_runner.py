@@ -1,7 +1,9 @@
 """Statistics and the process runner of sawlog_bench (design doc step 2, sections 4.1 and 4.2)."""
 import hashlib
+import json
 import os
 import statistics
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,6 +13,7 @@ from sawlog_bench import runner, stats
 
 from tests import mutation_check as mc
 
+PYDIR = Path(__file__).resolve().parent.parent
 SKIP = unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
 
 
@@ -82,10 +85,37 @@ class RunnerTests(unittest.TestCase):
 
     def test_peak_memory_is_per_child_not_the_running_maximum(self):
         # the big child first: with RUSAGE_CHILDREN the small one would report the big one's peak
-        big = runner.run(py("b = bytearray(64*1024*1024); b[::4096] = b'x' * len(b[::4096]); print(len(b))"), self.out, timeout=30)
-        small = runner.run(py("b = bytearray(8*1024*1024); b[::4096] = b'x' * len(b[::4096]); print(len(b))"), self.out, timeout=30)
-        self.assertGreaterEqual(big.maxrss, 64 * 1024 * 1024)
-        self.assertLess(small.maxrss, 40 * 1024 * 1024)
+        big = runner.run(py("b = bytearray(300*1024*1024); b[::4096] = b'x' * len(b[::4096])"), self.out, timeout=30)
+        small = runner.run(py("b = bytearray(8*1024*1024); b[::4096] = b'x' * len(b[::4096])"), self.out, timeout=30)
+        self.assertGreaterEqual(big.maxrss, 300 * 1024 * 1024)
+        self.assertLess(small.maxrss, big.maxrss - 200 * 1024 * 1024)
+
+    def fresh(self, code):
+        """Run `code` in a new interpreter: the peak of a process never goes down, so tests of the floor need their own."""
+        done = subprocess.run([sys.executable, "-c", "import json, sys\nsys.path.insert(0, %r)\n" % str(PYDIR) + code],
+                              capture_output=True, text=True, check=True)
+        return json.loads(done.stdout)
+
+    def test_a_small_child_reads_as_the_harness_floor_not_below_it(self):
+        # the kernel keeps the parent's peak across exec: with a big parent a small child reads as the parent's peak
+        got = self.fresh(
+            "from sawlog_bench import runner\n"
+            "big = bytearray(150*1024*1024); big[::4096] = b'x'*len(big[::4096])\n"
+            "r = runner.run([sys.executable, '-c', 'b = bytearray(8*1024*1024); b[::4096] = b\"x\"*len(b[::4096])'], '/dev/null', 30)\n"
+            "print(json.dumps([r.floor, r.maxrss]))\n")
+        floor, maxrss = got
+        self.assertGreaterEqual(floor, 150 * 1024 * 1024)
+        self.assertGreaterEqual(maxrss, floor)
+        self.assertLess(maxrss - floor, 2 * 1024 * 1024)  # reads as the floor: the true peak is unknown, at most this
+
+    def test_a_child_above_the_floor_reads_its_own_peak(self):
+        floor, maxrss = self.fresh(
+            "from sawlog_bench import runner\n"
+            "r = runner.run([sys.executable, '-c', 'b = bytearray(300*1024*1024); b[::4096] = b\"x\"*len(b[::4096])'], '/dev/null', 30)\n"
+            "print(json.dumps([r.floor, r.maxrss]))\n")
+        self.assertLess(floor, 60 * 1024 * 1024)       # a fresh interpreter is small
+        self.assertGreaterEqual(maxrss, 300 * 1024 * 1024)
+        self.assertLess(maxrss, 300 * 1024 * 1024 + 60 * 1024 * 1024)  # the child's own 300 MB, not floor plus 300
 
     def test_maxrss_unit_conversion(self):
         self.assertEqual(runner.rss_bytes(1000, "linux"), 1_024_000)  # KiB on Linux

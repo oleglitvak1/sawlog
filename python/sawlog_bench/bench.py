@@ -24,6 +24,7 @@ DEFAULT_REPEAT = {"tiny": 7, "small": 7, "medium": 5, "large": 3}
 OTHER_SIZE_REPEAT = 5
 SIZE_RE = re.compile(r"^(tiny|small|medium|large|\d+(KB|MB|GB))$")
 STARTUP_RUNS = 3
+FLOOR_MARGIN = 1 << 20  # a reading this close to the harness floor is not told apart from it
 
 
 class UsageError(Exception):
@@ -113,7 +114,7 @@ def bench_input(path, size, chosen, baseline_list, repeat, timeout, tmp, log):
             ex = run_once(e, path, tmp, timeout, log)
             if ex:
                 e.runs.append({"wall": ex.result.wall, "cpu": ex.result.user + ex.result.system,
-                               "rss": ex.result.maxrss, "sha256": ex.sha256})
+                               "rss": ex.result.maxrss, "floor": ex.result.floor, "sha256": ex.sha256})
                 if ref_hash is None and e is ref:
                     ref_hash = ex.sha256
     return entries, ref_hash
@@ -131,7 +132,9 @@ def entry_record(e, ref_hash, nbytes, startup):
         ok = ref_hash is not None and all(h == ref_hash for h in e.hashes())
     return dict(base, runs=len(walls), wall_times=walls, stats=s,
                 cpu_seconds=stats.summarize([r["cpu"] for r in e.runs])["median"],
-                peak_rss_bytes=max(r["rss"] for r in e.runs), startup_seconds=startup,
+                peak_rss_bytes=max(r["rss"] for r in e.runs), rss_floor_bytes=max(r["floor"] for r in e.runs),
+                rss_exact=max(r["rss"] for r in e.runs) > max(r["floor"] for r in e.runs) + FLOOR_MARGIN,
+                startup_seconds=startup,
                 report_sha256=e.hashes()[0] if impl.answer_checked else None, answer_ok=ok,
                 mb_per_s=stats.mb_per_s(nbytes, s["median"]))
 
