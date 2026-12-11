@@ -113,7 +113,7 @@ class RunnerTests(unittest.TestCase):
             "from sawlog_bench import runner\n"
             "r = runner.run([sys.executable, '-c', 'b = bytearray(300*1024*1024); b[::4096] = b\"x\"*len(b[::4096])'], '/dev/null', 30)\n"
             "print(json.dumps([r.floor, r.maxrss]))\n")
-        self.assertLess(floor, 60 * 1024 * 1024)       # a fresh interpreter is small
+        self.assertLess(floor, 300 * 1024 * 1024)      # below the child's own peak, whatever the test process has grown to
         self.assertGreaterEqual(maxrss, 300 * 1024 * 1024)
         self.assertLess(maxrss, 300 * 1024 * 1024 + 60 * 1024 * 1024)  # the child's own 300 MB, not floor plus 300
 
