@@ -139,3 +139,20 @@ Mistakes made by the AI drafting model while writing `python/sawlog_bench/` and 
 | A first generated sample of the new package (40 mutants) had 12 survivors, 30%, so the full set of 2134 would leave several hundred to triage | Measuring before wiring it in | The target is defined and measured, a first batch of gaps is closed, and the rest is listed in the pull request. It is not in CI yet |
 
 Lesson: a measurement that comes from the operating system needs an experiment on its edge cases (a small child under a big parent) before it goes into a table, and a stub that counts calls must say which calls it counts.
+
+## 9. Triage of the generated mutants of the benchmark tools (proposed, not yet approved by the owner)
+
+Mistakes and findings from triaging the 441 survivors of `--target bench` (2281 mutants then), made by the AI drafting model. The ledger now has 53 equivalents of 2236 mutants.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| A real bug in `diff._structure`: when the `templates` key was missing from one report, nothing was reported, and the pair showed up as "same content, different bytes". My tests always had both keys | A survivor on the line that handled the key (a guard that could be removed without any test noticing) | The function was rewritten key by key. A test for a missing `templates` key on each side |
+| A test of "a program that writes its report to `{out}` ignores its own stdout" printed the noise before writing the report, so sending stdout to the same file made no difference. The mutant (stdout to the report file) survived | A survivor, then an experiment with the noise printed after the write: the file came out as `noise` over the start of the report | The stub prints after writing |
+| Dead code that no test could reach: a WRONG ANSWER flag in a function that is never called for a wrong row, and a path prefix conditional that was always true. Their mutants could not be killed | Survivors that no input reached | Both removed, which also removed their mutants |
+| The interrupt tests started a harness in a subprocess and sent it SIGINT. A job started in the background of a non-interactive shell has SIGINT ignored, so the harness never got a KeyboardInterrupt and the baseline of the generated check failed, but only when it was started in the background | The baseline failed for every mutant in a loop run from the shell tool, and not when run directly. Debugging by writing the failing output to a file | The harness restores Python's default SIGINT handler first, so the test no longer depends on how the run was started |
+| Two reruns of the generated check at the same time starved each other, and their baselines failed on timeouts. I first read it as a flaky suite | The failure went away when only one ran | Run one at a time |
+| About a third of the 441 survivors were wording: error and progress messages, option help, metavars. None of the first tests pinned them, because assertions used `assertIn` on part of a message | A survivor list sorted by line | Exact-message tests for what a user reads (usage errors, progress lines, output lines), the metavars checked against the design doc's own command lines, and a ledger entry for the rest only where the text is a scratch name or an alias |
+
+The ledger reasons were checked with a probe: one battery of compare, bench and function scenarios (957 lines of transcript, normalized for timings, paths and ids) run on the original and on each mutant. The battery was validated first on 45 mutants that are known to be killed: it saw 44 of them. All 53 equivalents give the same transcript, except one that changes only the text of a stored shell command (`sort -r` against `sort -rn`), whose output is identical, as its reason says.
+
+Lesson: when a tool is mutated by machine, the survivors that look boring (messages, defaults, option text) are where a gap in the tests hides most often, and a survivor on a branch no test reaches is sometimes a branch that should not exist.
