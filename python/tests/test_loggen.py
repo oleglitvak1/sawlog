@@ -174,6 +174,13 @@ class Size(unittest.TestCase):
         g._write(b"abcd")  # one byte short: carry on
         self.assertEqual(g.bytes, TINY - 1)
 
+    def test_seed_must_fit_64_bits(self):
+        loggen.generate(2**64 - 1, TINY, io.BytesIO())
+        loggen.generate(0, TINY, io.BytesIO())
+        for seed in (-1, 2**64):
+            with self.assertRaises(ValueError):
+                loggen.generate(seed, TINY, io.BytesIO())
+
     def test_too_small_is_refused(self):
         with self.assertRaises(ValueError):
             loggen.generate(1, TINY - 1, io.BytesIO())
@@ -191,6 +198,72 @@ class Size(unittest.TestCase):
         g.make_long_line()
         self.assertTrue(bytes(g.buf).endswith(b"\n") and not bytes(g.buf).endswith(b"\r\n"))
         self.assertTrue(g.force_cr)  # still waiting for a line that may carry it
+
+    def test_scheduled_events_run_at_the_first_line_boundary_at_or_after_their_offset(self):
+        # No ordinary line (background or extra) may start at or after an offset and before its event.
+        class Watch(loggen.Generator):
+            def __init__(self, *a, **k):
+                super().__init__(*a, **k)
+                self.in_event = False
+                self.late_ordinary = []
+
+            def note(self):
+                if not self.in_event and self.schedule and self.bytes >= self.schedule[0][0]:
+                    self.late_ordinary.append((self.bytes, self.schedule[0]))
+
+            def run_event(self, kind):
+                self.in_event = True
+                try:
+                    super().run_event(kind)
+                finally:
+                    self.in_event = False
+
+        for name in ("background", "blank", "truncated", "invalid_utf8", "one_off", "episode"):
+            def wrap(f):
+                def w(self, *a, **k):
+                    self.note()
+                    return f(self, *a, **k)
+                return w
+            setattr(Watch, name, wrap(getattr(loggen.Generator, name)))
+        bad = []
+        for size in (TINY, 1_000_000):
+            for seed in range(1, 25):
+                g = Watch(seed, size, io.BytesIO())
+                g.run()
+                bad += [(seed, size, x) for x in g.late_ordinary]
+        self.assertEqual(bad, [])
+
+    def test_step_ends_when_an_extra_crosses_a_scheduled_offset(self):
+        # Force each kind of extra to fire in the same step (a stub PRNG: draws equal to the "one in N" of the extra give
+        # 0, all others give n - 1), put the file one byte before an offset, and require the step to stop after the first extra.
+        class Stub:
+            def __init__(self, zero):
+                self.zero = zero
+
+            def below(self, n):
+                return 0 if n in self.zero or n == 1 else n - 1
+
+        def stepped(zero, clean):
+            g = loggen.Generator(1, TINY, io.BytesIO(), clean=clean)
+            g.rng = Stub(zero)
+            g.schedule = [(TINY // 2, "crlf")]
+            g.bytes = TINY // 2 - 1
+            g.step()
+            return g
+        g = stepped({loggen.ONE_IN["blank"], loggen.ONE_IN["truncated"], loggen.ONE_IN["invalid_utf8"], loggen.ONE_IN["one_off"],
+                     loggen.ONE_IN["episode"]}, clean=False)
+        self.assertEqual((g.line, g.messy["blank"], g.schedule), (1, 1, [(TINY // 2, "crlf")]))
+        g = stepped({loggen.ONE_IN["one_off"], loggen.ONE_IN["episode"]}, clean=True)
+        self.assertEqual((g.line, len(g.one_offs)), (1, 1))
+        g = stepped({loggen.ONE_IN["episode"]}, clean=True)
+        self.assertEqual(sum(g.episodes.values()), 1)
+        self.assertEqual(g.messy["blank"] + len(g.one_offs), 0)
+        # With nothing crossing the offset the event runs first.
+        g = loggen.Generator(1, TINY, io.BytesIO())
+        g.schedule = [(TINY // 2, "crlf")]
+        g.bytes = TINY // 2
+        g.step()
+        self.assertEqual((g.schedule, g.force_cr, g.line), ([], True, 0))
 
     def test_random_episodes_stop_at_90_percent(self):
         g = loggen.Generator(1, TINY, io.BytesIO())
@@ -457,6 +530,44 @@ class Coverage(unittest.TestCase):
         # The stack trace lines are indented, so they are unparsed, and a crash has several.
         self.assertGreaterEqual(data.count(b"\n    at "), 3 * ep["crash"])
 
+    def test_episode_content_in_the_bytes(self):
+        # Section 6: compiler errors with file, line and column, a flaky test that fails then passes on
+        # retry, assertion failures with expected and actual values, a summary, an exit code.
+        for seed in (3, 4, 5):
+            data, m = gen(seed)
+            ls = lines_of(data)
+            ep = m["episodes"]
+            msgs = [x[PARSED.match(x).end():].decode("utf-8", "surrogateescape") for x in ls if PARSED.match(x)]
+            errors = [i for i, x in enumerate(msgs) if re.match(r"src/\w+\.rs:\d+:\d+: error: ", x)]
+            self.assertTrue(2 * ep["build_failure"] <= len(errors) <= 4 * ep["build_failure"])
+            for i in errors:  # each error points at its place
+                self.assertRegex(msgs[i + 1], r"\A  --> src/\w+\.rs:\d+:\d+\Z")
+            fails = [i for i, x in enumerate(msgs) if x.endswith(" ... FAILED")]
+            self.assertTrue(ep["test_failure"] <= len(fails) <= 3 * ep["test_failure"])
+            for i in fails:  # the failing test, then its assertion with expected and actual
+                name = msgs[i].split(" ")[1]
+                self.assertRegex(msgs[i + 1], r"\Aassertion failed in %s: expected \d+, actual \d+\Z" % re.escape(name))
+            flaky = [i for i, x in enumerate(msgs) if " failed on attempt " in x and x.endswith(", retrying")]
+            self.assertEqual(len(flaky), ep["test_failure"])
+            for i in flaky:
+                a = re.fullmatch(r"test (\S+) failed on attempt (\d+), retrying", msgs[i])
+                b = re.fullmatch(r"test (\S+) passed on attempt (\d+)", msgs[i + 1])
+                self.assertEqual((b.group(1), int(b.group(2))), (a.group(1), int(a.group(2)) + 1))
+            self.assertEqual(sum(1 for x in msgs if x.startswith("running ") and x.endswith(" tests")), ep["test_failure"])
+            recovered = sum(1 for x in msgs if re.fullmatch(r"service \w+ recovered after \d+ms", x))
+            self.assertEqual(recovered, ep["refused"] + ep["timeout"] + ep["out_of_memory"] + ep["crash"])
+
+    def test_scheduled_crlf_happens_without_the_random_rate(self):
+        old = dict(loggen.ONE_IN)
+        loggen.ONE_IN["crlf"] = 10**12
+        try:
+            data, m = gen(3)
+        finally:
+            loggen.ONE_IN.clear()
+            loggen.ONE_IN.update(old)
+        self.assertEqual(m["messy"]["crlf"], 1)
+        self.assertEqual(data.count(b"\r\n"), 1)
+
     def test_clean_removes_exactly_the_messy_kinds(self):
         for seed in (1, 2, 3):
             data, m = gen(seed, clean=True)
@@ -612,7 +723,7 @@ class Cli(unittest.TestCase):
     def test_usage_errors_exit_2(self):
         with tempfile.TemporaryDirectory() as d:
             out = str(Path(d) / "t.log")
-            for args in [("--seed", "1", "--size", "9", "--out", out), ("--seed", "x", "--size", "tiny", "--out", out),
+            for args in [("--seed", "1", "--size", "9", "--out", out), ("--seed", "x", "--size", "tiny", "--out", out), ("--seed", "-1", "--size", "tiny", "--out", out),
                          ("--size", "tiny", "--out", out), ("--seed", "1", "--size", "tiny"),
                          ("--seed", "1", "--size", "tiny", "--out", d)]:
                 r = self.run_cli(*args)
@@ -622,8 +733,8 @@ class Cli(unittest.TestCase):
             self.assertFalse(Path(out).exists())
 
 
-PIN_TINY = "951c3a332db31b1b0eb18db7e2a7459b82c686527d1a7f80864277c65bb2da8b"
-PIN_SMALL = "6bb8443f4eb08e4d010254bee3383b8d9a4f2401d73ac3a9a552aaffcdc83089"
+PIN_TINY = "c27d383989b129a909fb2841c201898aa847db65249987e0ea1c771f4f3f33c6"
+PIN_SMALL = "42c2d049adc44292316f0a94576943de24bbe96856a9f578d45af8c2e630e863"
 
 if __name__ == "__main__":
     unittest.main()

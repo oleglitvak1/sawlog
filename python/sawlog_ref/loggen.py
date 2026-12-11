@@ -58,6 +58,11 @@ def parse_size(text):
     return n
 
 
+def check_seed(seed):
+    if not 0 <= seed <= MASK64:
+        raise ValueError("seed %d is outside 0 to 2**64 - 1" % seed)
+
+
 def counter_word(n):
     """The digits of n with digit d written as the letter `g + d`: no digit, no hex letter."""
     return "".join(chr(ord("g") + int(d)) for d in str(n))
@@ -164,13 +169,16 @@ class Shape:
                 return level
             k -= w
 
-    def draw(self, r):
-        """(level, message, expected template) as str.  Invalid bytes are lone surrogates (surrogateescape)."""
+    def draw(self, r, **given):
+        """(level, message, expected template) as str.  Invalid bytes are lone surrogates (surrogateescape).
+
+        `given` fixes some fields (vocabulary or generated) to a value, so that two lines of an episode can share a test name.
+        """
         level = self._level(r)
-        chosen = {n: v[r.below(len(v))] for n, v in self.vocab}
+        chosen = {n: given[n] if n in given else v[r.below(len(v))] for n, v in self.vocab}
         values = dict(chosen)
         for n, f in self.fields:
-            values[n] = f(r)
+            values[n] = given[n] if n in given else f(r)
         return level, self.fmt.format(**values), self.tpl.format(**chosen)
 
 
@@ -410,6 +418,7 @@ class Generator:
     def __init__(self, seed, size, out, clean=False, no_final_newline=False):
         if size < MIN_SIZE:
             raise ValueError("size %d is below the minimum of %d bytes" % (size, MIN_SIZE))
+        check_seed(seed)
         self.seed, self.target, self.out = seed, size, out
         self.clean, self.no_final_newline = clean, no_final_newline
         self.rng = SplitMix64(seed)
@@ -486,12 +495,12 @@ class Generator:
         self._write(raw, cr_ok)
         return n
 
-    def shape_line(self, shape):
-        level, msg, tpl = shape.draw(self.rng)
+    def shape_line(self, shape, /, **given):
+        level, msg, tpl = shape.draw(self.rng, **given)
         return self._parsed_line(level, msg, tpl)
 
-    def named(self, name):
-        return self.shape_line(SHAPE_BY_NAME[name])
+    def named(self, shape_name, /, **given):
+        return self.shape_line(SHAPE_BY_NAME[shape_name], **given)
 
     def background(self):
         k = self.rng.below(_BG_WEIGHT)
@@ -584,11 +593,14 @@ class Generator:
         self.named("test.start")
         for _ in range(3 + r.below(5)):
             self.named("test.ok")
-        self.named("test.flaky")
-        self.named("test.flakyok")
+        flaky = _NAMES[r.below(len(_NAMES))]  # fails on attempt n, then passes on attempt n + 1
+        n = 1 + r.below(2)
+        self.named("test.flaky", name=flaky, n=str(n))
+        self.named("test.flakyok", name=flaky, n=str(n + 1))
         for _ in range(1 + r.below(3)):
-            self.named("test.fail")
-            self.named("test.assert")
+            failing = _NAMES[r.below(len(_NAMES))]
+            self.named("test.fail", name=failing)
+            self.named("test.assert", name=failing)
         self.named("test.summary")
 
     def _ep_refused(self):
@@ -641,9 +653,12 @@ class Generator:
         """No random episode in the last tenth, so one cannot push the late phase past the target."""
         return self.bytes < self.target * 90 // 100
 
+    def due(self):
+        return bool(self.schedule) and self.bytes >= self.schedule[0][0]
+
     def step(self):
         r = self.rng
-        if self.schedule and self.bytes >= self.schedule[0][0]:
+        if self.due():
             self.run_event(self.schedule.pop(0)[1])
             return
         if self.late_on:
@@ -651,17 +666,24 @@ class Generator:
                 self.late_line()
                 return
             self.late_wait -= 1
-        # Extras on top of the schedule.
+        # Extras on top of the schedule.  A scheduled event goes at the first line boundary at or after its
+        # offset, so as soon as an extra crosses the offset the step ends and the next one runs the event.
         if not self.clean:
             for kind in ("blank", "truncated", "invalid_utf8"):
                 if r.below(ONE_IN[kind]) == 0:
                     self.run_event(kind)
+                    if self.due():
+                        return
         if r.below(ONE_IN["one_off"]) == 0:
             self.one_off()
+            if self.due():
+                return
         if self.episodes_allowed():
             for kind in EPISODES:
                 if r.below(ONE_IN["episode"]) == 0:
                     self.episode(kind)
+                    if self.due():
+                        return
         self.background()
 
     def run(self):
@@ -732,6 +754,7 @@ def main(argv=None):
     args = _build_parser().parse_args(argv)  # usage errors exit 2
     try:
         size = parse_size(args.size)
+        check_seed(args.seed)  # before the output file is created
         out = Path(args.out)
         out.parent.mkdir(parents=True, exist_ok=True)
         with open(out, "wb") as f:
