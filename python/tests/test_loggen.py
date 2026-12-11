@@ -265,13 +265,6 @@ class Size(unittest.TestCase):
         g.step()
         self.assertEqual((g.schedule, g.force_cr, g.line), ([], True, 0))
 
-    def test_random_episodes_stop_at_90_percent(self):
-        g = loggen.Generator(1, TINY, io.BytesIO())
-        g.bytes = TINY * 9 // 10 - 1
-        self.assertTrue(g.episodes_allowed())
-        g.bytes += 1
-        self.assertFalse(g.episodes_allowed())
-
     def test_schedule_offsets(self):
         for size in (TINY, 123_457, 5_000_000):
             for seed in (1, 2, 3, 4):
@@ -605,12 +598,19 @@ class Coverage(unittest.TestCase):
             first = m["late_phase"]["first_line"]
             raw = data.split(b"\n")
             start = sum(len(p) + 1 for p in raw[: first - 1])
-            prev_start = sum(len(p) + 1 for p in raw[: first - 2])
+            # At the first line boundary at or after 97%, unless a random episode that began earlier is still running
+            # (section 6: an event waits for the multi-line event it falls inside); test_scheduled_events_run_at_the_first_... covers that.
             self.assertGreaterEqual(start, TINY * 97 // 100)
-            self.assertLess(prev_start, TINY * 97 // 100)
             hits = [i + 1 for i, x in enumerate(lines_of(data)) if b"canary regression" in x]
             self.assertEqual(hits[0], first)
             self.assertEqual(len(hits), m["late_phase"]["count"])
+
+    def test_late_phase_is_never_squeezed_out_by_random_episodes(self):
+        # Random episodes may start anywhere, the late phase included, and a late event then waits for the episode to end.
+        for seed in range(60):
+            _, m = gen(seed)
+            self.assertGreaterEqual(m["late_phase"]["count"], 3, seed)
+            self.assertIn(m["late_phase"]["first_line"], m["new"], seed)
 
     def test_one_offs_are_letter_counters(self):
         phrases = [r"replay buffer holds unrecognised opcode word ([g-p]+)", r"maintenance hook recorded operator note ([g-p]+)",
@@ -733,8 +733,8 @@ class Cli(unittest.TestCase):
             self.assertFalse(Path(out).exists())
 
 
-PIN_TINY = "c27d383989b129a909fb2841c201898aa847db65249987e0ea1c771f4f3f33c6"
-PIN_SMALL = "42c2d049adc44292316f0a94576943de24bbe96856a9f578d45af8c2e630e863"
+PIN_TINY = "88ab1ebcd63a3127b3e92233c29bc24011daca1c411a81800eeac6eee43d3f3b"
+PIN_SMALL = "6245379c3bd79d150d28e04d9fadc47979a066d25e093159738be2838cdd4876"
 
 if __name__ == "__main__":
     unittest.main()

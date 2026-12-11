@@ -649,10 +649,6 @@ class Generator:
         elif kind == "late":
             self.late_on = True  # the first late line is the very next one: late_wait starts at 0
 
-    def episodes_allowed(self):
-        """No random episode in the last tenth, so one cannot push the late phase past the target."""
-        return self.bytes < self.target * 90 // 100
-
     def due(self):
         return bool(self.schedule) and self.bytes >= self.schedule[0][0]
 
@@ -678,12 +674,11 @@ class Generator:
             self.one_off()
             if self.due():
                 return
-        if self.episodes_allowed():
-            for kind in EPISODES:
-                if r.below(ONE_IN["episode"]) == 0:
-                    self.episode(kind)
-                    if self.due():
-                        return
+        for kind in EPISODES:
+            if r.below(ONE_IN["episode"]) == 0:
+                self.episode(kind)
+                if self.due():
+                    return
         self.background()
 
     def run(self):
