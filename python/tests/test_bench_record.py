@@ -105,6 +105,12 @@ class MarkdownTests(unittest.TestCase):
         re_ = next(ln for ln in self.table(rec) if ln.startswith("| py-re "))
         self.assertIn("| - | 1.00x |", re_)
 
+    def test_a_reference_that_failed_leaves_no_reference_for_the_others(self):
+        failed = {"name": "bad", "class": "same-task", "answer_checked": True, "skipped": "failed: exit code 7", "failed": True}
+        rec = sample_record(impls=[failed, impl_entry("py-re", "same-task", [0.5])])
+        re_ = next(ln for ln in self.table(rec) if ln.startswith("| py-re "))
+        self.assertIn("| - | 1.00x |", re_)
+
     def test_a_wrong_answer_is_not_the_fastest(self):
         rec = sample_record(impls=[impl_entry("py-scan", "same-task", [2.0]), impl_entry("bad", "same-task", [0.001], ok=False)])
         scan = next(ln for ln in self.table(rec) if ln.startswith("| py-scan "))

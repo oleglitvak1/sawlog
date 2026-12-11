@@ -152,6 +152,31 @@ class RunnerTests(unittest.TestCase):
             os.kill(pid, 9)
             self.fail("the grandchild survived the timeout")
 
+    def test_an_interrupt_kills_the_child_it_was_waiting_for(self):
+        # Ctrl-C reaches the harness only, because the child has its own session: the harness must clean up
+        import signal
+        import time
+        pidfile = Path(self._t.name) / "pid"
+        code = ("import sys\nsys.path.insert(0, %r)\nfrom sawlog_bench import runner\n"
+                "runner.run(['sh', '-c', 'echo $$ > ' + sys.argv[1] + '; exec sleep 37'], '/dev/null', 600)\n" % str(PYDIR))
+        harness = subprocess.Popen([sys.executable, "-c", code, str(pidfile)], stderr=subprocess.DEVNULL)
+        for _ in range(100):
+            if pidfile.exists() and pidfile.read_text().strip():
+                break
+            time.sleep(0.1)
+        pid = int(pidfile.read_text())
+        harness.send_signal(signal.SIGINT)
+        self.assertNotEqual(harness.wait(timeout=30), 0)  # it died of the interrupt
+        for _ in range(50):
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                break
+            time.sleep(0.1)
+        else:
+            os.kill(pid, 9)
+            self.fail("the child outlived the interrupted harness")
+
     def test_the_timer_does_not_keep_the_process_alive_after_a_fast_run(self):
         # a timer left running would hold the interpreter open until the timeout, an hour by default
         code = ("import sys\nsys.path.insert(0, %r)\nfrom sawlog_bench import runner\n"

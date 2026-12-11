@@ -91,7 +91,8 @@ def _flags(entry):
 
 def _rows(impls):
     ran = [e for e in impls if "skipped" not in e]
-    ref = ran[0]["stats"]["median"] if ran and ran[0].get("answer_ok") is not False else None
+    first = impls[0] if impls else None  # the reference: when it did not run there is none, not the next one
+    ref = first["stats"]["median"] if first is not None and "skipped" not in first and first.get("answer_ok") is not False else None
     same = [e["stats"]["median"] for e in ran if e["answer_checked"] and e.get("answer_ok") is not False]
     best = min(same) if same else None
     rows = []

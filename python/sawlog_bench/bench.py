@@ -177,7 +177,12 @@ def main(argv=None, out=None, src=None, code=None):
             wanted = []
         else:
             wanted = impls.select(all_baselines, args.baseline)
-        wanted = wanted + [impls.parse_rival(r) for r in args.rival]
+        rivals = [impls.parse_rival(r) for r in args.rival]
+        for r in rivals:
+            absent = impls.missing_tools(r)
+            if absent:
+                raise UsageError("rival %s: %s not found on PATH" % (r.name, ", ".join(absent)))
+        wanted = wanted + rivals
         impls.with_extra(chosen, wanted)  # the names must not clash
     except (ValueError, UsageError) as e:
         print("bench: %s" % e, file=sys.stderr)

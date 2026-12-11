@@ -197,6 +197,8 @@ class RunTests(Base):
         self.assertNotIn("WRONG ANSWER", out)
         a = self.records()[0]["results"][0]["impls"][1]
         self.assertIsNone(a["answer_ok"])  # nothing to check it against
+        row = next(ln for ln in out.split("\n") if ln.startswith("| a "))
+        self.assertIn("| - | 1.00x |", row)  # and no speed against the failed reference
 
     def test_a_rival_added_on_the_command_line_is_timed_and_not_answer_checked(self):
         rc, out, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--repeat", "2",
@@ -209,6 +211,12 @@ class RunTests(Base):
 
     def test_a_bad_rival_spec_exits_2(self):
         self.assertEqual(self.run_bench("--rival", "nope")[0], 2)
+
+    def test_a_rival_whose_program_is_missing_is_a_usage_error_not_a_skip(self):
+        # a baseline that is not installed is skipped, but a tool the owner asked for by name must be there
+        rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--rival", "x=/nonexistent/tool {input}")
+        self.assertEqual(rc, 2)
+        self.assertIn("/nonexistent/tool", err)
 
     def test_an_out_file_implementation_is_checked_on_every_run(self):
         # writes its report to {out}, but only on its first call: the later runs wrote nothing

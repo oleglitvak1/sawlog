@@ -65,6 +65,16 @@ def run(argv, out_path, timeout, env=None, cwd=None):
         timer.start()
         try:
             _, status, usage = os.wait4(proc.pid, 0)
+        except BaseException:  # an interrupt reaches this process only (the child has its own session)
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            try:
+                os.wait4(proc.pid, 0)
+            except ChildProcessError:
+                pass
+            raise
         finally:
             with lock:
                 state["done"] = True
