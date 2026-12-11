@@ -1,0 +1,116 @@
+"""Statistics and the process runner of sawlog_bench (design doc step 2, sections 4.1 and 4.2)."""
+import hashlib
+import os
+import statistics
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from sawlog_bench import runner, stats
+
+from tests import mutation_check as mc
+
+SKIP = unittest.skipIf(os.environ.get(mc.IN_MUTATION_RUN), "inside a mutation run")
+
+
+@SKIP
+class StatsTests(unittest.TestCase):
+    def test_hand_computed_values(self):
+        # 1, 2, 3, 10: mean 4, median 2.5, sample variance (9+4+1+36)/3 = 50/3
+        s = stats.summarize([10.0, 1.0, 3.0, 2.0])
+        self.assertEqual((s["n"], s["min"], s["max"], s["median"], s["mean"]), (4, 1.0, 10.0, 2.5, 4.0))
+        self.assertAlmostEqual(s["stdev"], (50 / 3) ** 0.5, places=12)
+        self.assertAlmostEqual(s["cv"], (50 / 3) ** 0.5 / 4.0, places=12)
+
+    def test_odd_count_median_and_agreement_with_stdlib(self):
+        for xs in ([5.0], [2.0, 9.0], [3.0, 1.0, 2.0], [0.5, 0.25, 0.75, 0.125, 1.0]):
+            with self.subTest(xs=xs):
+                s = stats.summarize(xs)
+                self.assertEqual(s["median"], statistics.median(xs))
+                self.assertAlmostEqual(s["mean"], statistics.mean(xs))
+                if len(xs) > 1:
+                    self.assertAlmostEqual(s["stdev"], statistics.stdev(xs))  # sample, not population
+
+    def test_one_run_has_zero_stdev_and_zero_cv(self):
+        s = stats.summarize([2.0])
+        self.assertEqual((s["stdev"], s["cv"]), (0.0, 0.0))
+
+    def test_zero_mean_gives_no_cv(self):
+        self.assertIsNone(stats.summarize([0.0, 0.0])["cv"])
+
+    def test_empty_is_an_error(self):
+        with self.assertRaises(ValueError):
+            stats.summarize([])
+
+    def test_noisy_threshold_is_five_percent_strictly_over(self):
+        self.assertFalse(stats.is_noisy({"cv": 0.05}))
+        self.assertTrue(stats.is_noisy({"cv": 0.0501}))
+        self.assertFalse(stats.is_noisy({"cv": None}))
+
+    def test_throughput_uses_decimal_megabytes(self):
+        self.assertEqual(stats.mb_per_s(10_000_000, 2.0), 5.0)
+        self.assertIsNone(stats.mb_per_s(10, 0.0))
+
+
+def py(code):
+    return [sys.executable, "-c", code]
+
+
+@SKIP
+class RunnerTests(unittest.TestCase):
+    def setUp(self):
+        self._t = tempfile.TemporaryDirectory()
+        self.addCleanup(self._t.cleanup)
+        self.out = Path(self._t.name) / "out.bin"
+
+    def test_output_goes_to_the_file_and_exit_code_is_returned(self):
+        r = runner.run(py("import sys; sys.stdout.write('hi'); sys.exit(3)"), self.out, timeout=30)
+        self.assertEqual((r.returncode, r.timed_out), (3, False))
+        self.assertEqual(self.out.read_bytes(), b"hi")
+
+    def test_wall_time_covers_a_known_sleep(self):
+        r = runner.run(py("import time; time.sleep(0.3)"), self.out, timeout=30)
+        self.assertGreaterEqual(r.wall, 0.3)
+        self.assertLess(r.wall, 5.0)
+
+    def test_cpu_time_of_a_spinner_versus_a_sleeper(self):
+        spin = runner.run(py("import time\nt=time.perf_counter()\nwhile time.perf_counter()-t<0.4: pass"), self.out, timeout=30)
+        sleep = runner.run(py("import time; time.sleep(0.4)"), self.out, timeout=30)
+        self.assertGreater(spin.user + spin.system, 0.3)
+        self.assertLess(sleep.user + sleep.system, 0.2)
+
+    def test_peak_memory_is_per_child_not_the_running_maximum(self):
+        # the big child first: with RUSAGE_CHILDREN the small one would report the big one's peak
+        big = runner.run(py("b = bytearray(64*1024*1024); b[::4096] = b'x' * len(b[::4096]); print(len(b))"), self.out, timeout=30)
+        small = runner.run(py("b = bytearray(8*1024*1024); b[::4096] = b'x' * len(b[::4096]); print(len(b))"), self.out, timeout=30)
+        self.assertGreaterEqual(big.maxrss, 64 * 1024 * 1024)
+        self.assertLess(small.maxrss, 40 * 1024 * 1024)
+
+    def test_maxrss_unit_conversion(self):
+        self.assertEqual(runner.rss_bytes(1000, "linux"), 1_024_000)  # KiB on Linux
+        self.assertEqual(runner.rss_bytes(1000, "darwin"), 1000)      # bytes on macOS
+
+    def test_timeout_kills_the_process(self):
+        r = runner.run(py("import time; time.sleep(60)"), self.out, timeout=0.5)
+        self.assertTrue(r.timed_out)
+        self.assertLess(r.wall, 10.0)
+
+    def test_a_missing_program_raises(self):
+        with self.assertRaises(runner.StartError):
+            runner.run(["/nonexistent/prog"], self.out, timeout=5)
+
+    def test_env_and_cwd_are_applied(self):
+        r = runner.run(py("import os; print(os.environ['SAWLOG_T'], os.getcwd())"), self.out, timeout=30,
+                       env={"SAWLOG_T": "v"}, cwd=self._t.name)
+        self.assertEqual(r.returncode, 0)
+        self.assertEqual(self.out.read_text().split()[0], "v")
+        self.assertEqual(os.path.realpath(self.out.read_text().split()[1]), os.path.realpath(self._t.name))
+
+    def test_hash_file_matches_an_independent_sha256_and_streams(self):
+        data = os.urandom(3 * 1024 * 1024 + 17)
+        self.out.write_bytes(data)
+        self.assertEqual(runner.hash_file(self.out), hashlib.sha256(data).hexdigest())
+        self.assertEqual(runner.hash_file(self.out, chunk=1000), hashlib.sha256(data).hexdigest())
+        self.out.write_bytes(b"")
+        self.assertEqual(runner.hash_file(self.out), hashlib.sha256(b"").hexdigest())
