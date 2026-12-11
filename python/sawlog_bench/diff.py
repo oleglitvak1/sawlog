@@ -35,7 +35,7 @@ def _diff_dict(path, a, b, out, skip=()):
     for k in sorted(set(a) | set(b)):
         if k in skip:
             continue
-        sub = "%s.%s" % (path, k) if path else str(k)
+        sub = "%s.%s" % (path, k)
         if k not in b:
             out.append("%s only in ref" % sub)
         elif k not in a:
@@ -109,21 +109,21 @@ def _diff_templates(a, b, out):
 
 def _structure(ref, got):
     out = []
-    plain = [k for k in sorted(set(ref) | set(got))
-             if k != "templates" and not (isinstance(ref.get(k), list) and isinstance(got.get(k), list))]
-    for k in plain:
+    lists = []  # keys whose two values are both lists: compared after the scalars and the dicts
+    for k in sorted(set(ref) | set(got)):
         if k not in got:
             out.append("%s only in ref" % k)
         elif k not in ref:
             out.append("%s only in got" % k)
+        elif isinstance(ref[k], list) and isinstance(got[k], list):
+            lists.append(k)
         else:
             _diff_value(k, ref[k], got[k], out)
-    if isinstance(ref.get("templates"), list) and isinstance(got.get("templates"), list):
-        _diff_templates(ref["templates"], got["templates"], out)
-    elif "templates" in ref and "templates" in got:
-        _diff_value("templates", ref["templates"], got["templates"], out)
-    for k in sorted(set(ref) & set(got)):
-        if k != "templates" and isinstance(ref[k], list) and isinstance(got[k], list):
+    for k in lists:
+        if k == "templates":
+            _diff_templates(ref[k], got[k], out)
+    for k in lists:
+        if k != "templates":
             _diff_list(k, ref[k], got[k], out)
     for side, rep in (("ref", ref), ("got", got)):
         total, rows = rep.get("templates_total"), rep.get("templates")

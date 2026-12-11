@@ -948,11 +948,14 @@ class Targets(unittest.TestCase):
     def test_the_bench_target_covers_every_module_of_the_package_and_runs_every_bench_test(self):
         pkg = sorted(p.name for p in (gmc.DEFAULT_ROOT / "sawlog_bench").glob("*.py") if p.name != "__init__.py")
         self.assertEqual(sorted(Path(f).name for f in gmc.TARGETS["bench"].files), pkg)
-        self.assertEqual(gmc.TARGETS["bench"].root, gmc.DEFAULT_ROOT)
+        for f in gmc.TARGETS["bench"].files:
+            self.assertTrue((gmc.REPO_ROOT / f).is_file(), f)
+        self.assertEqual(gmc.TARGETS["bench"].root, gmc.REPO_ROOT)  # the tests read the design doc
         on_disk = sorted("tests." + p.stem for p in (gmc.DEFAULT_ROOT / "tests").glob("test_bench_*.py"))
         self.assertEqual(sorted(gmc.BENCH_TEST_ORDER), on_disk)
         # the self-skip of the tooling tests is switched off, or the bench tests would all skip and nothing would be killed
         self.assertIn("os.environ.pop", gmc.TARGETS["bench"].cmd()[2])
+        self.assertIn("os.chdir", gmc.TARGETS["bench"].cmd()[2])
         self.assertEqual(gmc.TARGETS["bench"].cmd()[3:], tuple(gmc.BENCH_TEST_ORDER))
 
     def test_the_tools_target_gets_more_time_than_the_oracle(self):

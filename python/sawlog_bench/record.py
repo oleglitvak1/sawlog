@@ -77,10 +77,9 @@ def _fmt(value, spec):
 
 
 def _flags(entry):
+    """Flags of a row that has numbers; a wrong answer has its own row without them."""
     flags = []
-    if entry.get("answer_ok") is False:
-        flags.append("WRONG ANSWER")
-    elif stats.is_noisy(entry["stats"]):
+    if stats.is_noisy(entry["stats"]):
         flags.append("noisy")
     if entry["runs"] == 1:
         flags.append("runs: 1")
