@@ -157,7 +157,8 @@ class RunnerTests(unittest.TestCase):
         import signal
         import time
         pidfile = Path(self._t.name) / "pid"
-        code = ("import sys\nsys.path.insert(0, %r)\nfrom sawlog_bench import runner\n"
+        code = ("import signal, sys\nsys.path.insert(0, %r)\nfrom sawlog_bench import runner\n"
+                "signal.signal(signal.SIGINT, signal.default_int_handler)\n"  # a job started in the background has SIGINT ignored
                 "runner.run(['sh', '-c', 'echo $$ > ' + sys.argv[1] + '; exec sleep 37'], '/dev/null', 600)\n" % str(PYDIR))
         harness = subprocess.Popen([sys.executable, "-c", code, str(pidfile)], stderr=subprocess.DEVNULL)
         for _ in range(100):

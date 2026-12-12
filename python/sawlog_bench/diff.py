@@ -35,7 +35,7 @@ def _diff_dict(path, a, b, out, skip=()):
     for k in sorted(set(a) | set(b)):
         if k in skip:
             continue
-        sub = "%s.%s" % (path, k) if path else str(k)
+        sub = "%s.%s" % (path, k)
         if k not in b:
             out.append("%s only in ref" % sub)
         elif k not in a:
@@ -71,15 +71,16 @@ def _diff_list(path, a, b, out):
 
 
 def _by_template(side, rows, out):
+    """Index rows by the JSON text of their template (so 1, 1.0 and true are three different templates)."""
     index = {}
     for i, row in enumerate(rows):
         if not isinstance(row, dict) or "template" not in row:
             return None
-        t = row["template"]
-        if t in index:
-            out.append("%s: duplicate template %s" % (side, json.dumps(t)))
+        key = _key(row["template"])
+        if key in index:
+            out.append("%s: duplicate template %s" % (side, key))
         else:
-            index[t] = i
+            index[key] = i
     return index
 
 
@@ -91,39 +92,41 @@ def _diff_templates(a, b, out):
         return
     for t in ia:
         if t not in ib:
-            out.append("templates: only in ref: %s (first_line %s)" % (json.dumps(t), a[ia[t]].get("first_line")))
+            out.append("templates: only in ref: %s (first_line %s)" % (t, a[ia[t]].get("first_line")))
     for t in ib:
         if t not in ia:
-            out.append("templates: only in got: %s (first_line %s)" % (json.dumps(t), b[ib[t]].get("first_line")))
+            out.append("templates: only in got: %s (first_line %s)" % (t, b[ib[t]].get("first_line")))
     for t in ia:
         if t in ib:
-            _diff_dict("templates[%s]" % json.dumps(t), a[ia[t]], b[ib[t]], out, skip=("template",))
+            _diff_dict("templates[%s]" % t, a[ia[t]], b[ib[t]], out, skip=("template",))
     common_ref = [t for t in ia if t in ib]
     common_got = [t for t in ib if t in ia]
     for x, y in zip(common_ref, common_got, strict=False):
         if x != y:
-            out.append("templates order: ref has %s at index %d, got index %d" % (json.dumps(x), ia[x], ib[x]))
+            out.append("templates order: ref has %s at index %d, got index %d" % (x, ia[x], ib[x]))
             break
     out.extend(notes)
 
 
 def _structure(ref, got):
+    """The findings in this order: scalars and dicts by key, then the templates, then the other lists by key,
+    then the templates_total notes."""
     out = []
-    plain = [k for k in sorted(set(ref) | set(got))
-             if k != "templates" and not (isinstance(ref.get(k), list) and isinstance(got.get(k), list))]
-    for k in plain:
+    lists = []  # keys whose two values are both lists: compared after the scalars and the dicts
+    for k in sorted(set(ref) | set(got)):
         if k not in got:
             out.append("%s only in ref" % k)
         elif k not in ref:
             out.append("%s only in got" % k)
+        elif isinstance(ref[k], list) and isinstance(got[k], list):
+            lists.append(k)
         else:
             _diff_value(k, ref[k], got[k], out)
-    if isinstance(ref.get("templates"), list) and isinstance(got.get("templates"), list):
-        _diff_templates(ref["templates"], got["templates"], out)
-    elif "templates" in ref and "templates" in got:
-        _diff_value("templates", ref["templates"], got["templates"], out)
-    for k in sorted(set(ref) & set(got)):
-        if k != "templates" and isinstance(ref[k], list) and isinstance(got[k], list):
+    for k in lists:
+        if k == "templates":
+            _diff_templates(ref[k], got[k], out)
+    for k in lists:
+        if k != "templates":
             _diff_list(k, ref[k], got[k], out)
     for side, rep in (("ref", ref), ("got", got)):
         total, rows = rep.get("templates_total"), rep.get("templates")
@@ -132,11 +135,16 @@ def _structure(ref, got):
     return out
 
 
+def _no_constants(name):
+    """json.loads takes NaN and Infinity; the report format does not (canonical JSON), and nan != nan would break equality."""
+    raise ValueError("%s is not allowed in a report" % name)
+
+
 def _parse(side, data):
     if not data:
         return None, "%s is empty" % side
     try:
-        obj = json.loads(data.decode("utf-8"))
+        obj = json.loads(data.decode("utf-8"), parse_constant=_no_constants)
     except (UnicodeDecodeError, ValueError) as e:
         return None, "%s is not valid JSON: %s" % (side, e)
     if not isinstance(obj, dict):
