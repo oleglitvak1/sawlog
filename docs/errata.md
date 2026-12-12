@@ -140,7 +140,7 @@ Mistakes made by the AI drafting model while writing `python/sawlog_bench/` and 
 
 Lesson: a measurement that comes from the operating system needs an experiment on its edge cases (a small child under a big parent) before it goes into a table, and a stub that counts calls must say which calls it counts.
 
-## 9. Triage of the generated mutants of the benchmark tools (proposed, not yet approved by the owner)
+## 9. Triage of the generated mutants of the benchmark tools (approved by the owner)
 
 Mistakes and findings from triaging the 441 survivors of `--target bench` (2281 mutants then), made by the AI drafting model. The ledger now has 53 equivalents of 2236 mutants.
 
