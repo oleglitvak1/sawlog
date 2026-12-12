@@ -51,7 +51,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/bench.py:98/61d92a3f4d",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 98,
    "operator": "const-append",
@@ -63,7 +63,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/bench.py:98/b739ef6c60",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 98,
    "operator": "const-trunc",
@@ -123,7 +123,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/bench.py:154/de8005ec6e",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 154,
    "operator": "const-append",
@@ -135,7 +135,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/bench.py:154/ec17ba8bd1",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 154,
    "operator": "const-trunc",
@@ -171,7 +171,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/bench.py:213/268007573d",
-   "reason": "The prefix of the private temporary directory, which is removed when the run ends and is never shown or recorded.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 213,
    "operator": "const-append",
@@ -183,7 +183,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/bench.py:213/0877f9b95a",
-   "reason": "The prefix of the private temporary directory, which is removed when the run ends and is never shown or recorded.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/bench.py",
    "line": 213,
    "operator": "const-trunc",
@@ -243,7 +243,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/compare.py:39/a1dc2b5d9d",
-   "reason": "The prefix of a private temporary directory that is removed when the input is done and is never shown or recorded.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/compare.py",
    "line": 39,
    "operator": "const-append",
@@ -255,7 +255,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/compare.py:39/78cd2b0f3d",
-   "reason": "The prefix of a private temporary directory that is removed when the input is done and is never shown or recorded.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/compare.py",
    "line": 39,
    "operator": "const-trunc",
@@ -267,7 +267,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/compare.py:40/ec74642753",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/compare.py",
    "line": 40,
    "operator": "const-append",
@@ -279,7 +279,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/compare.py:40/85e23985c7",
-   "reason": "The name of a scratch file inside a private temporary directory: it is never read back by name, shown or recorded, and two implementations still get different names.",
+   "reason": "A scratch name inside a private temporary directory. A program that uses {out} is given the path and could look at it, but the design doc (section 2) says only 'a temp file path', and no output of the tools shows the name.",
    "file": "python/sawlog_bench/compare.py",
    "line": 40,
    "operator": "const-trunc",
@@ -315,7 +315,7 @@
   },
   {
    "id": "gen/guard-false/python/sawlog_bench/diff.py:36/dcd88cb728",
-   "reason": "Templates are matched by their template text, so the 'template' fields of a matched pair are equal and comparing them adds no finding.",
+   "reason": "Templates are matched by the JSON text of their template field (so 1, 1.0 and true are different templates), which makes the 'template' fields of a matched pair identical; comparing them adds no finding.",
    "file": "python/sawlog_bench/diff.py",
    "line": 36,
    "operator": "guard-false",
@@ -348,30 +348,6 @@
    "line_text": "first, repr(a[first]) if first < len(a) else \"<end>\", repr(b[first]) if first < len(b) else \"<end>\")",
    "column": 39,
    "scope": "_diff_list"
-  },
-  {
-   "id": "gen/const-append/python/sawlog_bench/diff.py:100/13ac5e9cc2",
-   "reason": "Templates are matched by their template text, so the 'template' fields of a matched pair are equal and comparing them adds no finding.",
-   "file": "python/sawlog_bench/diff.py",
-   "line": 100,
-   "operator": "const-append",
-   "replacement": "\"templateX\"",
-   "replacement_hash": "6d8175e12b44",
-   "line_text": "_diff_dict(\"templates[%s]\" % json.dumps(t), a[ia[t]], b[ib[t]], out, skip=(\"template\",))",
-   "column": 87,
-   "scope": "_diff_templates"
-  },
-  {
-   "id": "gen/const-trunc/python/sawlog_bench/diff.py:100/e5bb9da96d",
-   "reason": "Templates are matched by their template text, so the 'template' fields of a matched pair are equal and comparing them adds no finding.",
-   "file": "python/sawlog_bench/diff.py",
-   "line": 100,
-   "operator": "const-trunc",
-   "replacement": "\"templat\"",
-   "replacement_hash": "d38c63a2ccef",
-   "line_text": "_diff_dict(\"templates[%s]\" % json.dumps(t), a[ia[t]], b[ib[t]], out, skip=(\"template\",))",
-   "column": 87,
-   "scope": "_diff_templates"
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/diff.py:142/f65c1a9f93",
@@ -531,7 +507,7 @@
   },
   {
    "id": "gen/guard-false/python/sawlog_bench/runner.py:56/21bc54cf45",
-   "reason": "After 'done' is set the timer is cancelled at once and the process group is gone (killpg then raises ProcessLookupError, which is caught); 'fired' is only used together with a SIGKILL exit status, which a run that finished by itself does not have. Only a timer firing within those two statements could differ, and it gives the same result.",
+   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, and a kill that lands in the window hits a process group whose leader has already been reaped (ProcessLookupError, caught), or a group kept alive by a backgrounded grandchild, in the same way as a kill landing just before 'done' is set in the original. The exit status is also combined with SIGKILL in `killed`.",
    "file": "python/sawlog_bench/runner.py",
    "line": 56,
    "operator": "guard-false",
@@ -543,7 +519,7 @@
   },
   {
    "id": "gen/int+1/python/sawlog_bench/runner.py:74/4338c0995e",
-   "reason": "The wait after an interrupt only reaps a child that was just killed with SIGKILL; with WNOHANG a not yet dead child stays a zombie until the harness exits, which it does right after re-raising the interrupt.",
+   "reason": "Differs only in timing: with WNOHANG, a child that has not died yet when run() returns the interrupt is not reaped there, so a caller that catches the KeyboardInterrupt and goes on could see the child for a moment. run() has already sent SIGKILL, so it is a race that a test cannot make deterministic (a hand test of it passed 3 of 3 in the original and failed 2 of 3 with the mutant).",
    "file": "python/sawlog_bench/runner.py",
    "line": 74,
    "operator": "int+1",
@@ -555,7 +531,7 @@
   },
   {
    "id": "gen/const-append/python/sawlog_bench/runner.py:80/57452ff621",
-   "reason": "The key is only read by kill(), and the timer is cancelled right after it is set; a kill after the run has finished finds no process group and is combined with the real exit status, as for the previous guard.",
+   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, and a kill that lands in the window hits a process group whose leader has already been reaped (ProcessLookupError, caught), or a group kept alive by a backgrounded grandchild, in the same way as a kill landing just before 'done' is set in the original. The exit status is also combined with SIGKILL in `killed`.",
    "file": "python/sawlog_bench/runner.py",
    "line": 80,
    "operator": "const-append",
@@ -567,7 +543,7 @@
   },
   {
    "id": "gen/const-trunc/python/sawlog_bench/runner.py:80/d2ac9a25cf",
-   "reason": "The key is only read by kill(), and the timer is cancelled right after it is set; a kill after the run has finished finds no process group and is combined with the real exit status, as for the previous guard.",
+   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, and a kill that lands in the window hits a process group whose leader has already been reaped (ProcessLookupError, caught), or a group kept alive by a backgrounded grandchild, in the same way as a kill landing just before 'done' is set in the original. The exit status is also combined with SIGKILL in `killed`.",
    "file": "python/sawlog_bench/runner.py",
    "line": 80,
    "operator": "const-trunc",
@@ -636,6 +612,30 @@
    "line_text": "if name == \"full\":",
    "column": 12,
    "scope": "suite_specs"
+  },
+  {
+   "id": "gen/const-append/python/sawlog_bench/diff.py:101/af7bb09911",
+   "reason": "Templates are matched by the JSON text of their template field (so 1, 1.0 and true are different templates), which makes the 'template' fields of a matched pair identical; comparing them adds no finding.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 101,
+   "operator": "const-append",
+   "replacement": "\"templateX\"",
+   "replacement_hash": "6d8175e12b44",
+   "line_text": "_diff_dict(\"templates[%s]\" % t, a[ia[t]], b[ib[t]], out, skip=(\"template\",))",
+   "column": 75,
+   "scope": "_diff_templates"
+  },
+  {
+   "id": "gen/const-trunc/python/sawlog_bench/diff.py:101/66371e55a8",
+   "reason": "Templates are matched by the JSON text of their template field (so 1, 1.0 and true are different templates), which makes the 'template' fields of a matched pair identical; comparing them adds no finding.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 101,
+   "operator": "const-trunc",
+   "replacement": "\"templat\"",
+   "replacement_hash": "d38c63a2ccef",
+   "line_text": "_diff_dict(\"templates[%s]\" % t, a[ia[t]], b[ib[t]], out, skip=(\"template\",))",
+   "column": 75,
+   "scope": "_diff_templates"
   }
  ]
 }
