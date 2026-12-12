@@ -451,6 +451,17 @@ class DiffEdges(unittest.TestCase):
         out = diff.compare(enc(BASE), enc(edited(lambda r: r.update(templates_total=2))))
         self.assertEqual(out.findings, ["templates_total: ref 3 got 2", "got: templates_total 2 but 3 templates"])
 
+    def test_nan_and_infinity_are_not_valid_in_a_report(self):
+        for const in ("NaN", "Infinity", "-Infinity"):
+            ok = ('{"templates":[{"template":"x","count":1}]}\n').encode()
+            bad = ('{"templates":[{"template":%s,"count":1}]}\n' % const).encode()
+            with self.subTest(const=const):
+                out = diff.compare(ok, bad)
+                self.assertEqual((out.kind, out.findings), ("invalid", ["got is not valid JSON: %s is not allowed in a report" % const]))
+                out = diff.compare(bad, bad + b"\n")
+                self.assertEqual((out.kind, out.findings), ("invalid", ["ref is not valid JSON: %s is not allowed in a report" % const,
+                                                                         "got is not valid JSON: %s is not allowed in a report" % const]))
+
     def test_error_messages_are_exact(self):
         self.assertEqual(diff.compare(enc(BASE), b"{").findings[0], "got is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)")
         self.assertEqual(diff.compare(b"[]\n", enc(BASE)).findings, ["ref is not a JSON object"])

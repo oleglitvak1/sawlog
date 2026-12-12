@@ -135,11 +135,16 @@ def _structure(ref, got):
     return out
 
 
+def _no_constants(name):
+    """json.loads takes NaN and Infinity; the report format does not (canonical JSON), and nan != nan would break equality."""
+    raise ValueError("%s is not allowed in a report" % name)
+
+
 def _parse(side, data):
     if not data:
         return None, "%s is empty" % side
     try:
-        obj = json.loads(data.decode("utf-8"))
+        obj = json.loads(data.decode("utf-8"), parse_constant=_no_constants)
     except (UnicodeDecodeError, ValueError) as e:
         return None, "%s is not valid JSON: %s" % (side, e)
     if not isinstance(obj, dict):
