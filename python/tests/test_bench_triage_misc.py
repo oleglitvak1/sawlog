@@ -1,6 +1,7 @@
 """Edge cases of the small modules of sawlog_bench: stats, runner, suite, record, machine, diff, impls.
 Expected values are written out by hand (or by an independent tool)."""
 import copy
+import json
 import os
 import shlex
 import subprocess
@@ -51,7 +52,7 @@ class RunnerEdges(unittest.TestCase):
     def test_a_timer_that_fires_just_after_the_child_exited_is_not_a_timeout(self):
         # simulate the race: the timer's callback runs after wait4 has returned and before the run is marked done
         callbacks = []
-        for code, why in (("pass", "exit 0"), ("import os, signal; os.kill(os.getpid(), signal.SIGTERM)", "died of SIGTERM")):
+        for code, why in (("pass", "exit 0"), ("import os, signal; signal.signal(signal.SIGTERM, signal.SIG_DFL); os.kill(os.getpid(), signal.SIGTERM)", "died of SIGTERM")):
             callbacks.clear()
 
             class FakeTimer:
@@ -84,12 +85,18 @@ class RunnerEdges(unittest.TestCase):
                     "signal.signal(signal.SIGINT, signal.default_int_handler)\n"  # a job started in the background has SIGINT ignored
                     "runner.run(['sh', '-c', 'echo $$ > ' + sys.argv[1] + '; exec sleep 37'], '/dev/null', 600)\n" % str(pydir))
             harness = subprocess.Popen([sys.executable, "-c", code, str(pidfile)], stderr=subprocess.DEVNULL)
-            for _ in range(100):
-                if pidfile.exists() and pidfile.read_text().strip():
-                    break
-                time.sleep(0.1)
-            harness.send_signal(signal.SIGINT)
-            self.assertEqual(harness.wait(timeout=30), -signal.SIGINT)  # KeyboardInterrupt, not an OSError from the cleanup
+            try:
+                for _ in range(100):
+                    if pidfile.exists() and pidfile.read_text().strip():
+                        break
+                    time.sleep(0.1)
+                else:
+                    self.fail("the child never started")
+                harness.send_signal(signal.SIGINT)
+                self.assertEqual(harness.wait(timeout=30), -signal.SIGINT)  # KeyboardInterrupt, not an OSError from the cleanup
+            finally:
+                harness.kill()
+                harness.wait()
 
 
 @SKIP
@@ -347,10 +354,47 @@ class DiffEdges(unittest.TestCase):
         r = copy.deepcopy(BASE)
         g = copy.deepcopy(BASE)
         del g["templates"]
-        self.check(r, g, ["templates only in ref", "ref: templates_total 3 but 3 templates"][:1])
+        self.check(r, g, ["templates only in ref"])
         g = copy.deepcopy(BASE)
         del r["templates"]
-        self.check(r, g, ["templates only in got", "got: templates_total 3 but 3 templates"][:1])
+        self.check(r, g, ["templates only in got"])
+
+    def test_templates_are_matched_by_the_exact_value_of_their_template_field(self):
+        # 1, 1.0 and true are equal in Python but are three different templates in the JSON
+        for other in (1.0, True, "1"):
+            r = edited(lambda r: r["templates"][0].update(template=1))
+            g = edited(lambda r, o=other: r["templates"][0].update(template=o))
+            out = diff.compare(enc(r), enc(g))
+            with self.subTest(other=other):
+                self.assertEqual(out.kind, "structure")
+                self.assertEqual(out.findings[0], "templates: only in ref: 1 (first_line 2)")
+                self.assertTrue(out.findings[1].startswith("templates: only in got: %s " % json.dumps(other)), out.findings)
+
+    def test_the_order_of_the_findings_is_scalars_templates_then_the_other_lists(self):
+        def many(r):
+            r["levels"]["ERROR"] = 7
+            r["new"] = [9]
+            r["rare"] = [8]
+            r["templates"][0]["count"] = 5
+            r["totals"]["lines"] = 6
+            r["unparsed_samples"] = []
+        out = diff.compare(enc(BASE), enc(edited(many)), max_diffs=100)
+        self.assertEqual(out.findings, [
+            "levels.ERROR: ref 1 got 7",
+            "totals.lines: ref 5 got 6",
+            'templates["a <NUM>"].count: ref 2 got 5',
+            "new: only in ref: [4]", "new: only in got: [9]", "new: first difference at index 0: ref 4 got 9",
+            "rare: only in ref: [1, 4]", "rare: only in got: [8]", "rare: first difference at index 0: ref 1 got 8",
+            "unparsed_samples: only in ref: [{'line': 5, 'text': 'junk'}]",
+            "unparsed_samples: first difference at index 0: ref {'line': 5, 'text': 'junk'} got <end>"])
+        # a templates value that is not a list is reported among the scalars, in key order (between rare and totals)
+        out = diff.compare(enc(BASE), enc(edited(lambda r: (r.update(templates=None), r["totals"].update(lines=6), r.update(rare=[8])))),
+                           max_diffs=100)
+        self.assertEqual([f.split(":")[0] for f in out.findings], ["templates", "totals.lines", "rare", "rare", "rare"])
+
+    def test_a_key_that_is_the_empty_string_has_a_dotted_path_one_level_down(self):
+        out = diff.compare(enc({"": {"a": 1}}), enc({"": {"a": 2}}))
+        self.assertEqual(out.findings, [".a: ref 1 got 2"])
 
     def test_two_elements_are_shown_with_a_comma_and_a_space(self):
         self.check(edited(lambda r: r.update(rare=[1])), edited(lambda r: r.update(rare=[1, 8, 9])),
@@ -487,7 +531,7 @@ class ImplEdges(unittest.TestCase):
             slow = impls.parse_impl("s=" + shlex.join([sys.executable, "-c", "import time; time.sleep(30)", "{input}"]))
             self.assertEqual(impls.execute(slow, "x", out, 0.5).why, "timed out after 0.5 seconds")
             for sig, name in ((9, "kill"), (1, "hup")):
-                killed = impls.parse_impl("k=" + shlex.join([sys.executable, "-c", "import os; os.kill(os.getpid(), %d)" % sig, "{input}"]))
+                killed = impls.parse_impl("k=" + shlex.join([sys.executable, "-c", "import os, signal\nif %d != 9:\n    signal.signal(%d, signal.SIG_DFL)\nos.kill(os.getpid(), %d)" % (sig, sig, sig), "{input}"]))  # a signal ignored by the parent (nohup) is ignored here too
                 self.assertEqual(impls.execute(killed, "x", out, 30).why, "killed by signal %d" % sig, name)
             bad = impls.parse_impl("b=" + shlex.join([sys.executable, "-c", "import sys; sys.exit(7)", "{input}"]))
             self.assertEqual(impls.execute(bad, "x", out, 30).why, "exit code 7")

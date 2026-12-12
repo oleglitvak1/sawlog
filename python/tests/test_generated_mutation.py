@@ -955,7 +955,7 @@ class Targets(unittest.TestCase):
         self.assertEqual(sorted(gmc.BENCH_TEST_ORDER), on_disk)
         # the self-skip of the tooling tests is switched off, or the bench tests would all skip and nothing would be killed
         self.assertIn("os.environ.pop", gmc.TARGETS["bench"].cmd()[2])
-        self.assertIn("os.chdir", gmc.TARGETS["bench"].cmd()[2])
+        self.assertIn("os.chdir('python')", gmc.TARGETS["bench"].cmd()[2])
         self.assertEqual(gmc.TARGETS["bench"].cmd()[3:], tuple(gmc.BENCH_TEST_ORDER))
 
     def test_the_tools_target_gets_more_time_than_the_oracle(self):

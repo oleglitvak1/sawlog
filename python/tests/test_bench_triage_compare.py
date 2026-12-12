@@ -182,7 +182,7 @@ class ExactOutput(Base):
         ens.assert_called_once_with(suite.GenSpec(1, "tiny", False, False), str(self.d / "dd"))
         self.assertIn("ref      a on %s" % made, out)
 
-    def test_the_data_directory_default_and_the_reports_error(self):
+    def test_reports_that_cannot_be_read_are_a_usage_error(self):
         code, _, err = self.run_main("--reports", str(self.d / "x"), str(self.d / "y"))
         self.assertEqual(code, 2)
         self.assertIn("No such file", err)

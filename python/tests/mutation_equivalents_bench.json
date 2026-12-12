@@ -374,10 +374,10 @@
    "scope": "_diff_templates"
   },
   {
-   "id": "gen/const-trunc/python/sawlog_bench/diff.py:139/0722242c51",
+   "id": "gen/const-trunc/python/sawlog_bench/diff.py:142/f65c1a9f93",
    "reason": "Python resolves the codec name 'utf-' to the alias of UTF-8 (codecs.lookup('utf-').name is 'utf-8'), so the decoding is the same.",
    "file": "python/sawlog_bench/diff.py",
-   "line": 139,
+   "line": 142,
    "operator": "const-trunc",
    "replacement": "\"utf-\"",
    "replacement_hash": "f2f277139eef",

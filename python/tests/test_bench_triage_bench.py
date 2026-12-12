@@ -174,7 +174,7 @@ class Messages(Base):
                 rc, _, err = self.run_bench(*argv)
                 self.assertEqual((rc, err), (2, want))
 
-    def test_a_rival_with_several_missing_programs_lists_them_all(self):
+    def test_a_rival_with_a_missing_program_names_it(self):
         rc, _, err = self.run_bench("--rival", "x=/nonexistent/one {input}", "--only", "py-scan", "--no-baselines")
         self.assertEqual((rc, err), (2, "bench: rival x: /nonexistent/one not found on PATH\n"))
 

@@ -71,15 +71,16 @@ def _diff_list(path, a, b, out):
 
 
 def _by_template(side, rows, out):
+    """Index rows by the JSON text of their template (so 1, 1.0 and true are three different templates)."""
     index = {}
     for i, row in enumerate(rows):
         if not isinstance(row, dict) or "template" not in row:
             return None
-        t = row["template"]
-        if t in index:
-            out.append("%s: duplicate template %s" % (side, json.dumps(t)))
+        key = _key(row["template"])
+        if key in index:
+            out.append("%s: duplicate template %s" % (side, key))
         else:
-            index[t] = i
+            index[key] = i
     return index
 
 
@@ -91,23 +92,25 @@ def _diff_templates(a, b, out):
         return
     for t in ia:
         if t not in ib:
-            out.append("templates: only in ref: %s (first_line %s)" % (json.dumps(t), a[ia[t]].get("first_line")))
+            out.append("templates: only in ref: %s (first_line %s)" % (t, a[ia[t]].get("first_line")))
     for t in ib:
         if t not in ia:
-            out.append("templates: only in got: %s (first_line %s)" % (json.dumps(t), b[ib[t]].get("first_line")))
+            out.append("templates: only in got: %s (first_line %s)" % (t, b[ib[t]].get("first_line")))
     for t in ia:
         if t in ib:
-            _diff_dict("templates[%s]" % json.dumps(t), a[ia[t]], b[ib[t]], out, skip=("template",))
+            _diff_dict("templates[%s]" % t, a[ia[t]], b[ib[t]], out, skip=("template",))
     common_ref = [t for t in ia if t in ib]
     common_got = [t for t in ib if t in ia]
     for x, y in zip(common_ref, common_got, strict=False):
         if x != y:
-            out.append("templates order: ref has %s at index %d, got index %d" % (json.dumps(x), ia[x], ib[x]))
+            out.append("templates order: ref has %s at index %d, got index %d" % (x, ia[x], ib[x]))
             break
     out.extend(notes)
 
 
 def _structure(ref, got):
+    """The findings in this order: scalars and dicts by key, then the templates, then the other lists by key,
+    then the templates_total notes."""
     out = []
     lists = []  # keys whose two values are both lists: compared after the scalars and the dicts
     for k in sorted(set(ref) | set(got)):
