@@ -33,6 +33,16 @@ One reusable core engine with three front ends: a command-line tool, a Python pa
 7. Run the agent-mode pilot and write up results.
 8. Review, talk to a few potential users, pick the next area.
 
+## Lint checks for step 3 (unused and unreachable code)
+
+To settle in the step 3 design document, then add to `scripts/check_all.sh` and CI with the first Rust code. Pin the tool versions, as for ruff.
+
+- `cargo clippy --all-targets -- -D warnings`: together with the compiler's own lints it catches unused imports, variables, functions, structs and enums, and unreachable code. `-D warnings` makes any warning fail the check.
+- Gap: a `pub` item in a library that nothing calls is not reported. Keep items private or `pub(crate)` unless another crate needs them, and consider the `unreachable_pub` lint (not tried yet).
+- `cargo machete`: unused dependencies, which Clippy did not report. It runs on stable Rust but searches source text, so macros can mislead it. `cargo udeps` is the more precise alternative but needs a nightly toolchain.
+- Tried so far: Clippy 0.1.97 on a throwaway crate (the first two points). Neither machete nor udeps has been run.
+- Python side, not decided: ruff catches unused imports and local variables, but not unused functions or classes. A tool such as `vulture` would.
+
 ## Status
 
 - Name: **Sawlog** (chosen over Bucksaw, which collides with KoffeinFlummi/bucksaw on GitHub).
