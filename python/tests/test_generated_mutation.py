@@ -227,6 +227,21 @@ class GeneratorTests(unittest.TestCase):
         self.assertEqual(self.lines_for("int+1", n), ["    t = [False] * 257"])
         self.assertEqual(self.lines_for("int-1", n), ["    t = [False] * 255"])
 
+    def test_bool_constants_are_flipped(self):
+        src = "a = True\nb = f(x, keep=False)\nc = None\n"
+        got = sorted((m.line, mc.apply_edits(src, m).split("\n")[m.line - 1])
+                     for m in mg.generate_source(F, src) if m.operator == "bool-flip")
+        self.assertEqual(got, [(1, "a = False"), (2, "b = f(x, keep=True)")])
+
+    def test_a_loop_test_and_a_guard_test_are_not_flipped(self):
+        # `while False:` to `while True:` hangs; an `if` test is already forced by guard-true and guard-false
+        src = "while False:\n    pass\nif True:\n    pass\n"
+        self.assertEqual([m for m in mg.generate_source(F, src) if m.operator == "bool-flip"], [])
+
+    def test_a_helper_return_is_not_flipped_twice(self):
+        src = "def _end_ok():\n    return True\n"
+        self.assertEqual([m.operator for m in mg.generate_source(F, src) if m.operator == "bool-flip"], [])
+
     def test_membership_literal_probes_and_removals_use_the_literal_alone(self):
         n = line_of('return c in b"xXx"')
         removed = self.lines_for("bytes-remove", n)

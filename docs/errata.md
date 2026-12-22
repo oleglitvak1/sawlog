@@ -167,3 +167,11 @@ Lesson: when a tool is mutated by machine, the survivors that look boring (messa
 | The only test that a floor or rival tool may print nothing ran `rg` and skipped itself without it. The CI runner has no `rg`, so the generated mutant that drops the `empty_ok` check survived there, while it was killed in the sandbox, which has `rg`. The pull request checks do not mutate `sawlog_bench`, so only the weekly run showed it | The weekly generated check failed twice (bench shard 2/4) | A test with a stub rival (`true`) that needs no `rg`, and an assertion that `rg-count` has `empty_ok` |
 
 Lesson: a test that skips on a missing tool leaves its rule untested wherever the tool is missing. Pin each rule with a stub as well, and read the skip count in the CI log.
+
+## 11. A wrong ledger reason, a crash and a missing operator (proposed)
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The reason for the `sort -rn` mutant in `impls.py` (entry 9) said `sort -r` gives the same order, because `uniq -c` right-aligns counts. It pads to 7 columns only, so from 10,000,000 the two differ | The review of the pull request of entry 10 | A test with a stub `uniq` that gives an 8-digit count. The ledger entry is gone, so entry 9's count of 53 equivalents and its `sort` remark no longer hold |
+| An implementation that may print nothing, used `{out}` and never created the file crashed the whole run with `FileNotFoundError` | Found while reading `execute` for entry 10 | A missing file is "empty output" for every implementation |
+| The generator never flipped `True` and `False`, so a dropped-to-default flag such as `empty_ok` had no mutant | The review of the pull request of entry 10 | The `bool-flip` operator. It found 23 survivors: tests for the real gaps (key order in diffed lists, the suite's flags, nested directories, the generator's error text, a scratch directory already gone) and ledger reasons for the rest |
