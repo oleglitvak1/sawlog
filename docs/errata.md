@@ -159,3 +159,11 @@ Mistakes and findings from triaging the 441 survivors of `--target bench` (2281 
 The ledger reasons were checked with a probe: one battery of compare, bench and function scenarios (957 lines of transcript, normalized for timings, paths and ids) run on the original and on each mutant. The battery was validated first on 45 mutants that are known to be killed: it saw 44 of them. All 53 equivalents give the same transcript, except one that changes only the text of a stored shell command (`sort -r` against `sort -rn`), whose output is identical, as its reason says.
 
 Lesson: when a tool is mutated by machine, the survivors that look boring (messages, defaults, option text) are where a gap in the tests hides most often, and a survivor on a branch no test reaches is sometimes a branch that should not exist.
+
+## 10. The weekly run failed on a test that needs ripgrep (proposed)
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The only test that a floor or rival tool may print nothing ran `rg` and skipped itself without it. The CI runner has no `rg`, so the generated mutant that drops the `empty_ok` check survived there, while it was killed in the sandbox, which has `rg`. The pull request checks do not mutate `sawlog_bench`, so only the weekly run showed it | The weekly generated check failed twice (bench shard 2/4) | A test with a stub rival (`true`) that needs no `rg`, and an assertion that `rg-count` has `empty_ok` |
+
+Lesson: a test that skips on a missing tool leaves its rule untested wherever the tool is missing. Pin each rule with a stub as well, and read the skip count in the CI log.

@@ -93,6 +93,15 @@ class ImplTests(unittest.TestCase):
             self.assertIsNone(impls.execute(b, str(f), str(Path(d) / "o"), 30).why)
             self.assertEqual(Path(d, "o").read_text(), "1\n")
 
+    def test_a_rival_that_prints_nothing_is_not_a_failure(self):
+        # the same rule without rg, which a machine may not have (the CI runner does not)
+        i = impls.parse_rival("quiet=true {input}")
+        with tempfile.TemporaryDirectory() as d:
+            ex = impls.execute(i, "x", str(Path(d) / "o"), 30)
+            self.assertIsNone(ex.why)
+            # sha256sum of no bytes at all
+            self.assertEqual(ex.sha256, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+
     def test_an_out_file_implementation_runs_end_to_end(self):
         # writes its report to {out}; stdout stays empty
         code = "import sys; open(sys.argv[1], 'wb').write(b'{}\\n')"
