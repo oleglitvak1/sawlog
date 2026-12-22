@@ -515,6 +515,7 @@ class ImplEdges(unittest.TestCase):
         self.assertEqual(by["wc-l"].tools, ("wc",))
         self.assertEqual(by["rg-count"].tools, ("rg",))
         self.assertEqual(by["rg-count"].template[0], "rg")
+        self.assertTrue(by["rg-count"].empty_ok)  # rg -c prints nothing when no line matches
         self.assertEqual(by["sed-sort-uniq"].template[-2:], ["sh", "{input}"])
         self.assertEqual(by["wc-l"].template[0], "wc")
 
