@@ -5,6 +5,7 @@ import io
 import json
 import os
 import shlex
+import shutil
 import sys
 import tempfile
 import unittest
@@ -208,6 +209,24 @@ class RunTests(Base):
         self.assertEqual((other["name"], other["class"], other["answer_checked"], other["answer_ok"]), ("other", "rival", False, None))
         self.assertIn("not answer-checked", out)
         self.assertEqual(self.records()[0]["params"]["baselines"], ["other"])
+
+    def test_the_output_directory_may_be_nested_and_may_exist(self):
+        self.out_dir = self.d / "a" / "b"
+        for _ in range(2):  # the second run finds it there
+            rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--repeat", "1")
+            self.assertEqual(rc, 0, err)
+        self.assertTrue(self.records())
+
+    def test_a_scratch_directory_that_is_already_gone_does_not_fail_the_run(self):
+        real = shutil.rmtree
+
+        def gone_first(path, *args, **kwargs):
+            real(path)
+            real(path, *args, **kwargs)
+
+        with mock.patch.object(bench.shutil, "rmtree", gone_first):
+            rc, _, err = self.run_bench("--impl", self.stub("a"), "--only", "a", "--no-baselines", "--repeat", "1")
+        self.assertEqual(rc, 0, err)
 
     def test_a_bad_rival_spec_exits_2(self):
         self.assertEqual(self.run_bench("--rival", "nope")[0], 2)

@@ -85,7 +85,7 @@ jobs:
 
   generated-mutation:
     # Generated mutants (python/tests/mutant_generator.py) against the survivor ledger.  Pull requests
-    # run a seeded sample of 250 of the 1347 mutants (the seed is the PR number, so a run can be
+    # run a seeded sample of 250 of the 1355 mutants (the seed is the PR number, so a run can be
     # repeated locally).  Runner time: about 2m40s for the oracle sample (measured before the
     # scripts sample was added to this job).  The weekly schedule and manual runs do all of
     # them, in four parallel shards (the next job).
@@ -128,7 +128,7 @@ jobs:
           - {target: oracle, shard: "4/4"}
           - {target: scripts, shard: "1/1"}
           - {target: tools, shard: "1/1"}   # mutation_check.py: 13 minutes on 4 cores in a sandbox smoke test
-          - {target: bench, shard: "1/4"}   # python/sawlog_bench: 2236 mutants, about 80 minutes on 4 cores in a sandbox smoke test, so four shards
+          - {target: bench, shard: "1/4"}   # python/sawlog_bench: 2305 mutants, about 80 minutes on 4 cores in a sandbox smoke test, so four shards
           - {target: bench, shard: "2/4"}
           - {target: bench, shard: "3/4"}
           - {target: bench, shard: "4/4"}

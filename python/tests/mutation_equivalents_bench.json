@@ -314,6 +314,18 @@
    "scope": "main"
   },
   {
+   "id": "gen/bool-flip/python/sawlog_bench/diff.py:9/8d438e45d5",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 9,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
+  },
+  {
    "id": "gen/guard-false/python/sawlog_bench/diff.py:36/dcd88cb728",
    "reason": "Templates are matched by the JSON text of their template field (so 1, 1.0 and true are different templates), which makes the 'template' fields of a matched pair identical; comparing them adds no finding.",
    "file": "python/sawlog_bench/diff.py",
@@ -350,6 +362,30 @@
    "scope": "_diff_list"
   },
   {
+   "id": "gen/bool-flip/python/sawlog_bench/diff.py:63/c0b7e92b8e",
+   "reason": "Both lists are built element by element from one another (or from the same set of keys), so their lengths are always equal and strict never changes the result.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 63,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "by_key_a, by_key_b = dict(zip(ka, a, strict=True)), dict(zip(kb, b, strict=True))",
+   "column": 79,
+   "scope": "_diff_list"
+  },
+  {
+   "id": "gen/bool-flip/python/sawlog_bench/diff.py:63/e4e4766277",
+   "reason": "Both lists are built element by element from one another (or from the same set of keys), so their lengths are always equal and strict never changes the result.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 63,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "by_key_a, by_key_b = dict(zip(ka, a, strict=True)), dict(zip(kb, b, strict=True))",
+   "column": 48,
+   "scope": "_diff_list"
+  },
+  {
    "id": "gen/const-append/python/sawlog_bench/diff.py:101/af7bb09911",
    "reason": "Templates are matched by the JSON text of their template field (so 1, 1.0 and true are different templates), which makes the 'template' fields of a matched pair identical; comparing them adds no finding.",
    "file": "python/sawlog_bench/diff.py",
@@ -374,6 +410,42 @@
    "scope": "_diff_templates"
   },
   {
+   "id": "gen/bool-flip/python/sawlog_bench/diff.py:104/0338aafa5c",
+   "reason": "Both lists are built element by element from one another (or from the same set of keys), so their lengths are always equal and strict never changes the result.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 104,
+   "operator": "bool-flip",
+   "replacement": "True",
+   "replacement_hash": "88b33e4e12f7",
+   "line_text": "for x, y in zip(common_ref, common_got, strict=False):",
+   "column": 51,
+   "scope": "_diff_templates"
+  },
+  {
+   "id": "gen/const-trunc/python/sawlog_bench/diff.py:147/dba6262340",
+   "reason": "Python resolves the codec name 'utf-' to the alias of UTF-8 (codecs.lookup('utf-').name is 'utf-8'), so the decoding is the same.",
+   "file": "python/sawlog_bench/diff.py",
+   "line": 147,
+   "operator": "const-trunc",
+   "replacement": "\"utf-\"",
+   "replacement_hash": "f2f277139eef",
+   "line_text": "obj = json.loads(data.decode(\"utf-8\"), parse_constant=_no_constants)",
+   "column": 37,
+   "scope": "_parse"
+  },
+  {
+   "id": "gen/bool-flip/python/sawlog_bench/impls.py:17/0944a41d49",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
+   "file": "python/sawlog_bench/impls.py",
+   "line": 17,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
+  },
+  {
    "id": "gen/bool-drop/python/sawlog_bench/impls.py:34/72f2bf0873",
    "reason": "A spec without '=' gives name = the whole text and rest = '', and rest.strip() is empty, so it is rejected by the last condition anyway.",
    "file": "python/sawlog_bench/impls.py",
@@ -386,26 +458,26 @@
    "scope": "parse_impl"
   },
   {
-   "id": "gen/const-trunc/python/sawlog_bench/impls.py:92/5dae998179",
-   "reason": "uniq -c right-aligns the count, so as text a longer number sorts after a shorter one and equal lengths compare digit by digit, and equal counts fall back to the whole line in both: `sort -r` and `sort -rn` give the same order. Only the stored command text differs (the probe shows that one difference and identical output of the pipeline).",
+   "id": "gen/bool-flip/python/sawlog_bench/impls.py:101/a32e21cc05",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
    "file": "python/sawlog_bench/impls.py",
-   "line": 92,
-   "operator": "const-trunc",
-   "replacement": "'sed -E \"%s\" \"$1\" | sort | uniq -c | sort -r'",
-   "replacement_hash": "4ddf7b38ce49",
-   "line_text": "Impl(\"sed-sort-uniq\", [\"sh\", \"-c\", 'sed -E \"%s\" \"$1\" | sort | uniq -c | sort -rn' % _SED, \"sh\", \"{input}\"],",
-   "column": 43,
-   "scope": "baselines"
+   "line": 101,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
   },
   {
    "id": "gen/cmp-flip/python/sawlog_bench/impls.py:124/51fd03fcd4",
-   "reason": "os.path.getsize is never negative, so `<= 0` is the same as `== 0`.",
+   "reason": "A file size is never negative, so <= 0 and == 0 are the same test.",
    "file": "python/sawlog_bench/impls.py",
    "line": 124,
    "operator": "cmp-flip",
    "replacement": "<=",
    "replacement_hash": "8a681a2f041f",
-   "line_text": "if not impl.empty_ok and (not os.path.exists(out_path) or os.path.getsize(out_path) == 0):",
+   "line_text": "if not os.path.exists(out_path) or (not impl.empty_ok and os.path.getsize(out_path) == 0):",
    "column": 88,
    "scope": "execute"
   },
@@ -506,6 +578,18 @@
    "scope": "_flags"
   },
   {
+   "id": "gen/bool-flip/python/sawlog_bench/runner.py:21/8e6412a8e0",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
+   "file": "python/sawlog_bench/runner.py",
+   "line": 21,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
+  },
+  {
    "id": "gen/const-trunc/python/sawlog_bench/runner.py:45/980b22b74d",
    "reason": "The file is only used as the child's stdout through its file descriptor; this process never writes to it, so the mode flag does not matter.",
    "file": "python/sawlog_bench/runner.py",
@@ -539,6 +623,18 @@
    "replacement_hash": "356a192b7913",
    "line_text": "os.wait4(proc.pid, 0)",
    "column": 35,
+   "scope": "run"
+  },
+  {
+   "id": "gen/bool-flip/python/sawlog_bench/runner.py:80/03b2718105",
+   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, so only a kill already under way can see the flag, and it hits a process group whose leader has already been reaped (ProcessLookupError, caught), or a group kept alive by a backgrounded grandchild, in the same way as a kill landing just before 'done' is set in the original. The exit status is also combined with SIGKILL in `killed`.",
+   "file": "python/sawlog_bench/runner.py",
+   "line": 80,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "state[\"done\"] = True",
+   "column": 32,
    "scope": "run"
   },
   {
@@ -614,6 +710,30 @@
    "scope": "summarize"
   },
   {
+   "id": "gen/bool-flip/python/sawlog_bench/suite.py:17/72069e3317",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
+   "file": "python/sawlog_bench/suite.py",
+   "line": 17,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
+  },
+  {
+   "id": "gen/bool-flip/python/sawlog_bench/suite.py:25/31ee3cb486",
+   "reason": "Nothing assigns to, hashes or compares the identity of an instance, so frozen only guards against a future mistake and no run of the tools behaves differently.",
+   "file": "python/sawlog_bench/suite.py",
+   "line": 25,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "@dataclass(frozen=True)",
+   "column": 18,
+   "scope": "<module>"
+  },
+  {
    "id": "gen/cmp-flip/python/sawlog_bench/suite.py:42/727d646035",
    "reason": "name is 'smoke' or 'full' here (anything else raised above), and 'smoke' <= 'full' is False.",
    "file": "python/sawlog_bench/suite.py",
@@ -624,18 +744,6 @@
    "line_text": "if name == \"full\":",
    "column": 12,
    "scope": "suite_specs"
-  },
-  {
-   "id": "gen/const-trunc/python/sawlog_bench/diff.py:147/dba6262340",
-   "reason": "Python resolves the codec name 'utf-' to the alias of UTF-8 (codecs.lookup('utf-').name is 'utf-8'), so the decoding is the same.",
-   "file": "python/sawlog_bench/diff.py",
-   "line": 147,
-   "operator": "const-trunc",
-   "replacement": "\"utf-\"",
-   "replacement_hash": "f2f277139eef",
-   "line_text": "obj = json.loads(data.decode(\"utf-8\"), parse_constant=_no_constants)",
-   "column": 37,
-   "scope": "_parse"
   }
  ]
 }

@@ -1,4 +1,5 @@
 """Implementation and baseline definitions, and the generated-input suites (design doc step 2, sections 2, 3.1, 4.3)."""
+import dataclasses
 import os
 import shlex
 import shutil
@@ -93,6 +94,15 @@ class ImplTests(unittest.TestCase):
             self.assertIsNone(impls.execute(b, str(f), str(Path(d) / "o"), 30).why)
             self.assertEqual(Path(d, "o").read_text(), "1\n")
 
+    def test_a_rival_that_prints_nothing_is_not_a_failure(self):
+        # the same rule without rg, which a machine may not have (the CI runner does not)
+        i = impls.parse_rival("quiet=true {input}")
+        with tempfile.TemporaryDirectory() as d:
+            ex = impls.execute(i, "x", str(Path(d) / "o"), 30)
+            self.assertIsNone(ex.why)
+            # sha256sum of no bytes at all
+            self.assertEqual(ex.sha256, "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855")
+
     def test_an_out_file_implementation_runs_end_to_end(self):
         # writes its report to {out}; stdout stays empty
         code = "import sys; open(sys.argv[1], 'wb').write(b'{}\\n')"
@@ -118,6 +128,33 @@ class ImplTests(unittest.TestCase):
         i = impls.parse_impl("o=" + shlex.join([sys.executable, "-c", "pass", "{out}", "{input}"]))
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(impls.execute(i, "x", str(Path(d) / "o"), 30).why, "empty output")
+
+    def test_a_rival_that_never_creates_its_out_file_fails_cleanly(self):
+        # a rival may print nothing, but a report file that is not there is a run that wrote nothing
+        i = impls.parse_rival("quiet=true {input} {out}")
+        with tempfile.TemporaryDirectory() as d:
+            ex = impls.execute(i, "x", str(Path(d) / "o"), 30)
+            self.assertEqual((ex.why, ex.sha256), ("empty output", None))
+
+    def test_a_rival_may_leave_its_out_file_empty(self):
+        i = impls.parse_rival("quiet=" + shlex.join([sys.executable, "-c", "import sys; open(sys.argv[1], 'w')", "{out}", "{input}"]))
+        with tempfile.TemporaryDirectory() as d:
+            self.assertIsNone(impls.execute(i, "x", str(Path(d) / "o"), 30).why)
+
+    def test_sed_sort_uniq_orders_counts_as_numbers(self):
+        # the design doc says `sort -rn`; a stub uniq gives an 8-digit count, which as text sorts below a 7-digit one
+        if any(shutil.which(t) is None for t in ("sh", "sed", "sort")):
+            self.skipTest("tools missing")
+        b = next(b for b in impls.baselines() if b.name == "sed-sort-uniq")
+        with tempfile.TemporaryDirectory() as d:
+            stub = Path(d) / "uniq"
+            stub.write_text("#!/bin/sh\ncat >/dev/null\nprintf '2000000 b\\n10000000 a\\n'\n")
+            stub.chmod(0o755)
+            b = dataclasses.replace(b, env=dict(b.env, PATH=d + os.pathsep + os.environ["PATH"]))
+            f = Path(d) / "in.log"
+            f.write_bytes(b"x\n")
+            self.assertIsNone(impls.execute(b, str(f), str(Path(d) / "o"), 30).why)
+            self.assertEqual(Path(d, "o").read_text(), "10000000 a\n2000000 b\n")
 
     def test_an_answer_checked_implementation_with_no_output_fails(self):
         i = impls.parse_impl("e=true {input}")
@@ -165,6 +202,26 @@ class SuiteTests(unittest.TestCase):
         self.assertEqual(full[:len(smoke)], smoke)
         with self.assertRaises(ValueError):
             suite.suite_specs("huge")
+
+    def test_every_generated_file_of_the_suites_is_as_the_design_doc_lists_it(self):
+        # section 3.1: tiny for seeds 1, 2, 3 (messy, --clean, --no-final-newline each) and small for seed 42;
+        # full adds medium and large for seed 42.  A file the doc gives no flag for is messy, with a final newline.
+        tiny = [suite.GenSpec(seed, "tiny", clean, nofinal) for seed in (1, 2, 3)
+                for clean, nofinal in ((False, False), (True, False), (False, True))]
+        smoke = tiny + [suite.GenSpec(42, "small", False, False)]
+        full = smoke + [suite.GenSpec(42, "medium", False, False), suite.GenSpec(42, "large", False, False)]
+        for name, want in (("smoke", smoke), ("full", full)):
+            self.assertEqual([s for s in suite.suite_specs(name) if isinstance(s, suite.GenSpec)], want, name)
+
+    def test_the_data_directory_is_made_with_its_parents(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = suite.ensure(suite.GenSpec(1, "tiny", False, False), Path(d) / "a" / "b")
+            self.assertTrue(path.is_file())
+
+    def test_a_generator_failure_shows_its_message_as_text(self):
+        with tempfile.TemporaryDirectory() as d:
+            with self.assertRaisesRegex(suite.SuiteError, r"\): sawlog_ref\.loggen: bad size 'nosuchsize'"):
+                suite.ensure(suite.GenSpec(1, "nosuchsize", False, False), d)
 
     def test_generate_then_reuse_then_regenerate_when_damaged(self):
         with tempfile.TemporaryDirectory() as d:

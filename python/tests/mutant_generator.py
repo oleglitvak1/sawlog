@@ -9,6 +9,7 @@ operator and replacement, so it is stable while that line stays where it is.
 
 Operators (the name is the `operator` field):
   int+1, int-1                  every integer literal
+  bool-flip                     True <-> False (not a loop test, not a helper return)
   cmp-flip                      each comparison operator replaced by each other one
                                 (< <= > >= == != ; in <-> not in ; is <-> is not)
   bool-swap, bool-drop          `and` <-> `or`; each operand of and/or dropped in turn
@@ -456,7 +457,14 @@ def _collect(file, text):
             continue
         if isinstance(node, ast.Constant):
             v = node.value
-            if isinstance(v, bool) or v is None or node in handled or node in docstrings:
+            if v is None or node in handled or node in docstrings:
+                continue
+            if isinstance(v, bool):
+                parent = parents.get(node)
+                # a `while` directly holding a literal is its test (flipping it can hang); a helper's return
+                # already has its own mutants
+                if not isinstance(parent, ast.While) and parent not in helper_returns:
+                    c.add_node("bool-flip", node, str(not v))
                 continue
             if isinstance(parents.get(node), ast.JoinedStr):
                 continue  # a piece of an f-string: its span is not a literal of its own

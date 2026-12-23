@@ -50,6 +50,11 @@ def edited(fn):
 
 @SKIP
 class DiffTests(unittest.TestCase):
+    def test_key_order_inside_a_list_is_not_a_content_difference(self):
+        # json.dumps without sort_keys, so the two sides really differ in bytes
+        ref, got = b'{"x":[{"a":1,"b":2}]}\n', b'{"x":[{"b":2,"a":1}]}\n'
+        self.assertEqual(diff.compare(ref, got).kind, "bytes")
+
     def check(self, got_obj, want_findings, kind="structure"):
         out = diff.compare(enc(BASE), enc(got_obj))
         self.assertEqual(out.kind, kind)

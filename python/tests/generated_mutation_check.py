@@ -104,7 +104,7 @@ TARGETS = {
                       2 * 1024 ** 3),  # its tests run git, which fails under 1 GiB
     # The mutation tooling, against its own tests (which run nested mutation runs, so about 20 s
     # when idle), from a copy of the whole repo because those tests look at it.  A timeout counts
-    # as a kill, so the limit is generous.  Only mutation_check.py so far (317 mutants, 17 equivalents,
+    # as a kill, so the limit is generous.  Only mutation_check.py so far (326 mutants, 18 equivalents,
     # 13 minutes on 4 cores in a sandbox): the other two tool files have 40% survivors in a first
     # sample and a suite that takes a minute per survivor, so they wait for their own triage.
     "tools": Target(REPO_ROOT, ("python/tests/mutation_check.py",),
