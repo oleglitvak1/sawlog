@@ -180,7 +180,7 @@ Lesson: a test that skips on a missing tool leaves its rule untested wherever th
 
 Lesson: a reason that says "another operator covers this" or "nothing is left to kill" is a claim about behaviour. Run it before writing it down.
 
-## 12. Two waiting commands that could not see the work finish (proposed)
+## 12. Two waiting commands that could not see the work finish (approved by the owner)
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
