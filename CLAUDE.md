@@ -1,6 +1,6 @@
 # Working agreement for Claude sessions on Sawlog
 
-Read `NOTES.md` first, then the spec for the step you are on (`docs/step1-oracle-design.md` for step 1). Read `docs/errata.md` so you do not repeat a recorded mistake.
+Read `NOTES.md` first, then the spec for the step you are on (`docs/step1-oracle-design.md`, `docs/step2-design.md` or `docs/step3-design.md`; step 3 also rests on the first two). Read `docs/errata.md` so you do not repeat a recorded mistake.
 
 ## Ground rules
 The working agreements and the proof method in `NOTES.md` apply. In addition:
@@ -8,7 +8,7 @@ The working agreements and the proof method in `NOTES.md` apply. In addition:
 - Do not touch `placeholder/`.
 - No model names or model ids in committed files. The one allowed setting is listed in `scripts/check_rules.py`.
 - Test first, in small steps. Show the failing run, then the passing run. Run things and show real output.
-- Run `scripts/check_all.sh [BASE]` before pushing: it runs everything CI runs (ruff with `ruff.toml`, the suites, the rules check, both mutation checks). `--quick` skips the slow mutation checks while iterating. CI is the judge; the script saves a round trip.
+- Run `scripts/check_all.sh [BASE]` before pushing: it runs everything CI runs (ruff with `ruff.toml`, the suites, the rules check, the mutation checks). `--quick` skips the slow mutation checks while iterating. CI is the judge; the script saves a round trip.
 - Expected values in tests come only from the spec text or an independent tool (`wc -c`, a hand calculation), never from the code under test.
 - Before opening a PR, break each new rule or edge case on purpose and see a test fail. Record the mutant in `python/tests/mutant_catalogue.py` (it replays hand-written mutants of `sawlog_ref`) when the generated check below cannot express it: as a mutant (a new test kills it), or as equivalent with a one-line reason. The tools themselves (`scripts/`, `python/tests/mutation_check.py`) are not replayable that way: mutate them by hand and keep the tests that kill the mutants. A survivor that is not equivalent is a test gap, so fix it.
 - Generated mutants: `python/tests/generated_mutation_check.py` explores the mutant space of `sawlog_ref` by machine. Every survivor is either killed by a test or listed in `python/tests/mutation_equivalents.json` with a one-line reason; never hide a real gap in that ledger. How to fix and review survivors is in the `pr-review-loop` skill.

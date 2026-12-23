@@ -199,3 +199,11 @@ Mistakes made by the AI drafting model while writing the Rust writer, the comman
 | Three of eight deliberate breaks of `scripts/check_rust.sh` were stopped by an earlier check than the one they were meant for (the format check, or the dead-code lint instead of `unreachable_pub`), so they proved nothing about it | Printing which step stopped each run, not only the exit code | The three were redone so that only the intended check could fail |
 
 Lesson: a deliberate break counts only when the check it was written for is the one that fails. Record where the run stopped, not that it stopped.
+
+## 14. A model-name list that left out a family (proposed)
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The repo rules check listed four model family names and left out a fifth, so a name or id from that family could have been committed | A review of the rule files after a model release, then a few calls of `model_token` | The family is in all three patterns of `check_rules.py`, with a test that failed first |
+
+Lesson: a list of names goes out of date at a release. Check it against the current list of models then.

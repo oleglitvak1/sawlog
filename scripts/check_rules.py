@@ -11,7 +11,7 @@ pull request base, or the previous commit on a push.  Exit 0 clean, 1 violations
 Rules
   em-dash      no U+2014 in a changed markdown file (the owner prefers few; for now a hard
                failure).  The offending line numbers are printed.
-  model-name   no model family names (Opus, Sonnet, Haiku, Fable) or model ids (claude-<model>)
+  model-name   no model family names (Opus, Sonnet, Haiku, Fable, Mythos) or model ids (claude-<model>)
                in the contents of a changed file.  Product names such as "Claude Code",
                "CLAUDE.md" and "claude.ai" are fine.  Commit messages are not checked (the
                harness requires trailers there).  See ALLOW for the unavoidable cases.
@@ -31,12 +31,12 @@ EM_DASH = "\u2014"
 
 # Model ids and a model setting such as `model: "x"` match in any letter case.
 _ID_OR_SETTING = re.compile(
-    r"claude-(?:opus|sonnet|haiku|fable|instant|\d)[\w.\-\[\]]*"
-    r"|\bmodel\b\W{0,6}(?:opus|sonnet|haiku|fable)\b",
+    r"claude-(?:opus|sonnet|haiku|fable|mythos|instant|\d)[\w.\-\[\]]*"
+    r"|\bmodel\b\W{0,6}(?:opus|sonnet|haiku|fable|mythos)\b",
     re.IGNORECASE | re.ASCII,
 )
 # Family names in prose are case-sensitive, so ordinary lowercase words stay out.
-_PROSE = re.compile(r"\b(?:Opus|OPUS|Sonnet|SONNET|Haiku|HAIKU|Fable|FABLE)\b")
+_PROSE = re.compile(r"\b(?:Opus|OPUS|Sonnet|SONNET|Haiku|HAIKU|Fable|FABLE|Mythos|MYTHOS)\b")
 
 
 def model_token(line):
