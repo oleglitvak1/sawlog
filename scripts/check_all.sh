@@ -9,7 +9,8 @@
 # CI is the judge: this only saves a round trip.  Differences from CI: the python suite runs
 # once, on whatever python3 is installed (CI uses 3.10 and 3.13); the generated sample uses the
 # seed $PR_NUMBER (default 1), which CI sets to the pull request number; ruff must be exactly
-# the version CI pins (RUFF_VERSION below, keep it equal to tests.yml).
+# the version CI pins (RUFF_VERSION below, keep it equal to tests.yml).  The Rust checks are in
+# scripts/check_rust.sh, which CI runs as it is.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -43,6 +44,9 @@ python3 -m unittest discover -s scripts
 
 step "repo rules against $base"
 python3 scripts/check_rules.py "$base"
+
+step "rust"
+scripts/check_rust.sh
 
 step "python suite"
 (cd python && python3 -m unittest discover -s tests -t .)

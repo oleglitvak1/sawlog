@@ -188,3 +188,14 @@ Lesson: a reason that says "another operator covers this" or "nothing is left to
 | The next waiting loop, on the checks of a pull request, had a `jq` filter that failed on every turn, so it could never have seen them finish | Reading its output while it ran | The filter was run once by itself before the loop used it |
 
 Lesson: run the condition of a wait loop once, by itself, before looping on it. A loop whose condition is wrong looks the same as slow work.
+
+## 13. The Rust skeleton (step 3) (proposed)
+
+Mistakes made by the AI drafting model while writing the Rust writer, the command line and `scripts/check_rust.sh`.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The report test used "all numbers different" values and none of them was 1, so a writer that drops a level that occurs exactly once passed | Reading the list of 57 hand mutants for a boundary that was not on it (`n > 1` for `n > 0`) | One of the level counts in the test is 1 |
+| Three of eight deliberate breaks of `scripts/check_rust.sh` were stopped by an earlier check than the one they were meant for (the format check, or the dead-code lint instead of `unreachable_pub`), so they proved nothing about it | Printing which step stopped each run, not only the exit code | The three were redone so that only the intended check could fail |
+
+Lesson: a deliberate break counts only when the check it was written for is the one that fails. Record where the run stopped, not that it stopped.
