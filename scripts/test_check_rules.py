@@ -128,6 +128,15 @@ class ModelNames(Repo):
         with self.subTest(text="lowercase word"):
             self.assertIsNone(check_rules.model_token("the %s of the lone debugger" % low))
 
+    def test_every_family_is_flagged_and_named_in_the_rules_text(self):
+        # One hand-written list, so the patterns and the script's own description stay in step.
+        for parts in [("Op", "us"), ("Son", "net"), ("Hai", "ku"), ("Fab", "le"), ("My", "thos")]:
+            name = "".join(parts)
+            with self.subTest(family=name):
+                self.assertIn(name, check_rules.__doc__)
+                for text in [name, name.upper(), "claude-" + name.lower(), 'model: "%s"' % name.lower()]:
+                    self.assertIsNotNone(check_rules.model_token(text), text)
+
     def test_ordinary_lowercase_words_are_not_model_names(self):
         self.write("a.md", "a magnum opus, a haiku, a sonnet and a fable\n")
         self.commit()
