@@ -179,3 +179,14 @@ Lesson: a test that skips on a missing tool leaves its rule untested wherever th
 | A new ledger reason for the timer flag in `runner.py` left out that a backgrounded grandchild keeps the process group alive | The same review (a widened timer race) | The reason now says so, as its sibling entry does |
 
 Lesson: a reason that says "another operator covers this" or "nothing is left to kill" is a claim about behaviour. Run it before writing it down.
+
+## 12. The Rust skeleton (step 3) (proposed)
+
+Mistakes made by the AI drafting model while writing the Rust writer, the command line and `scripts/check_rust.sh`.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The report test used "all numbers different" values and none of them was 1, so a writer that drops a level that occurs exactly once passed | Reading the list of 57 hand mutants for a boundary that was not on it (`n > 1` for `n > 0`) | One of the level counts in the test is 1 |
+| Three of eight deliberate breaks of `scripts/check_rust.sh` were stopped by an earlier check than the one they were meant for (the format check, or the dead-code lint instead of `unreachable_pub`), so they proved nothing about it | Printing which step stopped each run, not only the exit code | The three were redone so that only the intended check could fail |
+
+Lesson: a deliberate break counts only when the check it was written for is the one that fails. Record where the run stopped, not that it stopped.
