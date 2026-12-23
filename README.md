@@ -1,6 +1,19 @@
 # sawlog
 Fast log analyzer in Rust with a Python package and an agent mode.
 
+## Development
+
+The Python oracle and the comparison tools are described in [python/README.md](python/README.md). The Rust engine is in `rust/` and is being built (design: [docs/step3-design.md](docs/step3-design.md)). So far `sawlog report` accepts only an empty file.
+
+```
+cargo build --release                              # target/release/sawlog; rustup picks the version in rust-toolchain.toml
+cargo test
+python3 scripts/make_rust_goldens.py               # rewrite the golden files of the Rust tests, expected values from Python
+cargo install cargo-machete --version 0.9.2 --locked
+scripts/check_rust.sh                              # every Rust check CI runs
+scripts/check_all.sh                               # every check CI runs
+```
+
 ## License
 
 Licensed under either of

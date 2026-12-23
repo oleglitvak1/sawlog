@@ -35,7 +35,7 @@ One reusable core engine with three front ends: a command-line tool, a Python pa
 
 ## Lint checks (unused and unreachable code)
 
-- Rust: settled in `docs/step3-design.md` section 8.4. The checks arrive with the step 3 skeleton, in `scripts/check_all.sh` and CI.
+- Rust: settled in `docs/step3-design.md` section 8.4. The checks are in `scripts/check_rust.sh`, which `scripts/check_all.sh` and CI both run.
 - Python side, not decided: ruff catches unused imports and local variables, but not unused functions or classes. A tool such as `vulture` would.
 
 ## Status
@@ -46,7 +46,7 @@ One reusable core engine with three front ends: a command-line tool, a Python pa
 - PyPI: `sawlog` 0.0.1 published (placeholder).
 - Domain: sawlog.org, registered at Cloudflare.
 - `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
-- Step 1a (the Python analyzer, both normalizers, CLI and tests) is merged, together with the mutation tooling (the catalogue, the generated-mutant check with its ledgers, `--rekey`, `--shard`) and `scripts/check_all.sh` (PRs 1 to 12). Step 1b, the log generator (`python/sawlog_ref/loggen.py`), is merged. Step 2 (design `docs/step2-design.md`, approved) is complete: the answer comparison and the benchmark harness are in `python/sawlog_bench/`, and their generated mutants are triaged (`--target bench`, 62 equivalents, weekly in CI). Next: step 3, the Rust engine, single core. Its design (`docs/step3-design.md`) is accepted and nothing is implemented yet; section 10 has the order of pull requests, starting with the skeleton. Process rules for every session are in `CLAUDE.md`.
+- Step 1a (the Python analyzer, both normalizers, CLI and tests) is merged, together with the mutation tooling (the catalogue, the generated-mutant check with its ledgers, `--rekey`, `--shard`) and `scripts/check_all.sh` (PRs 1 to 12). Step 1b, the log generator (`python/sawlog_ref/loggen.py`), is merged. Step 2 (design `docs/step2-design.md`, approved) is complete: the answer comparison and the benchmark harness are in `python/sawlog_bench/`, and their generated mutants are triaged (`--target bench`, 62 equivalents, weekly in CI). Next: step 3, the Rust engine, single core. Its design (`docs/step3-design.md`) is accepted and section 10 has the order of pull requests. The skeleton (PR 26) is merged; lines and grammar come next. Process rules for every session are in `CLAUDE.md`.
 
 ## Working agreements
 

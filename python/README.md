@@ -25,7 +25,7 @@ python3 -m sawlog_bench.compare --reports A.json B.json                         
 python3 -m sawlog_bench.bench [--sizes small,medium] [--repeat N] [--impl NAME=TEMPLATE ...] [--baseline NAME ...] [--note TEXT] [--published]
 ```
 
-`--impl rust="target/release/sawlog {input}"` adds an implementation (a command that prints the canonical report; `{out}` is also understood). Put INPUT paths before `--only`, which takes a list. `bench` is a smoke test unless `--published` is given on the owner's own machine and every gate in design doc section 6 holds; smoke records go to `../data/bench/`. Peak memory has a floor: a child's reading never goes below the harness's own peak, so the table shows such a reading as `<=N`. These tools are stdlib only, POSIX only.
+`--impl rust="$PWD/../target/release/sawlog report {input}"` adds an implementation (a command that prints the canonical report; `{out}` is also understood). Put INPUT paths before `--only`, which takes a list. `bench` is a smoke test unless `--published` is given on the owner's own machine and every gate in design doc section 6 holds; smoke records go to `../data/bench/`. Peak memory has a floor: a child's reading never goes below the harness's own peak, so the table shows such a reading as `<=N`. These tools are stdlib only, POSIX only.
 
 Not built yet: the report cache (`--no-cache` is accepted and does nothing).
 

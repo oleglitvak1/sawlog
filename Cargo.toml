@@ -1,0 +1,23 @@
+[workspace]
+members = ["rust/sawlog-core", "rust/sawlog-cli"]
+# Cargo refuses to build a package under a workspace root that is neither a member nor excluded.
+exclude = ["placeholder/crate"]
+resolver = "3"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/oleglitvak1/sawlog"
+publish = false   # which crate gets the name sawlog on crates.io is a step 6 decision
+
+[workspace.lints.rust]
+unreachable_pub = "warn"   # an error in scripts/check_rust.sh, like every warning
+unsafe_code = "forbid"
+
+# Fixed here, not on the command line, so a benchmark can be reproduced (docs/step3-design.md, section 9).
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "abort"

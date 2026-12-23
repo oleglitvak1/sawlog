@@ -1,0 +1,18 @@
+[package]
+name = "sawlog-cli"
+description = "The sawlog command line"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "sawlog"
+path = "src/main.rs"
+
+[dependencies]
+sawlog-core = { path = "../sawlog-core" }
