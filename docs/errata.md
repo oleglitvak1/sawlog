@@ -179,3 +179,12 @@ Lesson: a test that skips on a missing tool leaves its rule untested wherever th
 | A new ledger reason for the timer flag in `runner.py` left out that a backgrounded grandchild keeps the process group alive | The same review (a widened timer race) | The reason now says so, as its sibling entry does |
 
 Lesson: a reason that says "another operator covers this" or "nothing is left to kill" is a claim about behaviour. Run it before writing it down.
+
+## 12. Two waiting commands that could not see the work finish (approved by the owner)
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| A loop waited with `pgrep -f` for a process whose command line held a given text. The loop's own command line held the same text, so it matched itself and ran to its time limit, about 9 minutes after the checks had finished | The owner asked why the quick checks took so long | Wait for the notice a background task sends when it finishes, or for one process id |
+| The next waiting loop, on the checks of a pull request, had a `jq` filter that failed on every turn, so it could never have seen them finish | Reading its output while it ran | The filter was run once by itself before the loop used it |
+
+Lesson: run the condition of a wait loop once, by itself, before looping on it. A loop whose condition is wrong looks the same as slow work.
