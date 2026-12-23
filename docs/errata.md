@@ -180,7 +180,7 @@ Lesson: a test that skips on a missing tool leaves its rule untested wherever th
 
 Lesson: a reason that says "another operator covers this" or "nothing is left to kill" is a claim about behaviour. Run it before writing it down.
 
-## 12. The Rust skeleton (step 3) (proposed)
+## 13. The Rust skeleton (step 3) (proposed)
 
 Mistakes made by the AI drafting model while writing the Rust writer, the command line and `scripts/check_rust.sh`.
 
