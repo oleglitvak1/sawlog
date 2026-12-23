@@ -17,6 +17,15 @@ const EMPTY: &str = concat!(
     "\n"
 );
 const USAGE: &str = "usage: sawlog report [--out FILE] INPUT";
+const HELP: &str = "\
+usage: sawlog report [--out FILE] INPUT
+
+Group the lines of a log file into templates and write the report as JSON.
+
+  INPUT        path to a log file, or - for stdin
+  --out FILE   write the report here instead of stdout
+  -h, --help   show this help
+";
 
 fn sawlog<S: AsRef<OsStr>>(args: &[S]) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_sawlog"));
@@ -126,7 +135,8 @@ fn usage_errors() {
 #[test]
 fn a_path_that_looks_like_an_option_goes_after_two_dashes() {
     let d = dir("dashes");
-    file(&d, "--out", b"");
+    let input = file(&d, "--out", b"");
+    assert_output(&run(&["report", &input, "--"]), 0, EMPTY, "");
     let got = sawlog(&["report", "--", "--out"]).current_dir(&d).output().unwrap();
     assert_output(&got, 0, EMPTY, "");
 }
@@ -134,10 +144,7 @@ fn a_path_that_looks_like_an_option_goes_after_two_dashes() {
 #[test]
 fn help() {
     for args in [&["--help"][..], &["-h"], &["report", "--help"], &["report", "x", "-h"]] {
-        let got = run(args);
-        assert_eq!((got.status.code(), got.stderr.len()), (Some(0), 0));
-        let text = String::from_utf8(got.stdout).unwrap();
-        assert!(text.starts_with(&format!("{USAGE}\n")), "{text}");
+        assert_output(&run(args), 0, HELP, "");
     }
 }
 
@@ -177,4 +184,31 @@ fn a_path_that_is_not_utf8() {
     let input = dir("not_utf8").join(OsStr::from_bytes(b"\xff.log"));
     fs::write(&input, b"").unwrap();
     assert_output(&run(&[OsStr::new("report"), input.as_os_str()]), 0, EMPTY, "");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_option_with_a_path_that_is_not_utf8_says_what_to_do() {
+    use std::os::unix::ffi::OsStrExt;
+    let got = run(&[OsStr::new("report"), OsStr::from_bytes(b"--out=\xff"), OsStr::new("-")]);
+    let why = "--out=FILE takes only UTF-8 paths, use --out FILE";
+    assert_output(&got, 2, "", &format!("sawlog: {why} ({USAGE})\n"));
+}
+
+#[cfg(unix)]
+#[test]
+fn a_failed_read_of_stdin_is_an_error() {
+    let directory = File::open(dir("stdin_directory")).unwrap();
+    let got = sawlog(&["report", "-"]).stdin(directory).output().unwrap();
+    let err = String::from_utf8(got.stderr).unwrap();
+    assert_eq!((got.status.code(), got.stdout.len()), (Some(2), 0));
+    assert!(err.starts_with("sawlog: cannot read stdin: "), "{err}");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn an_error_that_cannot_be_written_keeps_the_exit_code() {
+    let full = File::options().write(true).open("/dev/full").unwrap();
+    let got = sawlog(&["report"]).stderr(full).output().unwrap();
+    assert_eq!((got.status.code(), got.stdout.len()), (Some(2), 0));
 }

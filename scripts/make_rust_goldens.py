@@ -18,12 +18,16 @@ EDGES = (0x7F, 0x80, 0x8F, 0x90, 0x9F, 0xA0, 0xBF, 0xC0)
 
 
 def decoder_inputs():
-    """Every string of 1 and 2 bytes, then 3 and 4 byte strings on the edges, in a fixed order."""
+    """Every string of 1 and 2 bytes, then 3 and 4 byte strings on the edges, then every
+    byte from 80 to FF before three continuation bytes, in a fixed order."""
     every = range(256)
     for shape in ((every,), (every, every), (range(0xE0, 0xF0), EDGES, EDGES),
                   (range(0xF0, 0xF5), EDGES, EDGES, EDGES)):
         for t in itertools.product(*shape):
             yield bytes(t)
+    for lead in range(0x80, 0x100):
+        for fill in (0x80, 0x90, 0xBF):
+            yield bytes((lead, fill, fill, fill))
 
 
 def build():

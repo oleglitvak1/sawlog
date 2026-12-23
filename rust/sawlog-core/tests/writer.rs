@@ -45,11 +45,12 @@ fn input_that_needs_the_missing_engine_is_refused() {
 
 #[test]
 fn every_field_in_its_place() {
-    // Every number is different, so two swapped fields cannot cancel out.
+    // Every number is different, and so is the length of every list, so two swapped fields cannot
+    // cancel out.
     let report = Report {
         levels: [11, 12, 13, 14, 15, 16],
-        new: vec![21, 22],
-        rare: vec![31, 32, 33],
+        new: vec![21, 22, 23],
+        rare: vec![31, 32, 33, 34],
         templates: vec![
             Template {
                 count: 41,
@@ -72,15 +73,12 @@ fn every_field_in_its_place() {
         ],
         time: Some((*b"2026-01-02T03:04:05.001Z", *b"2026-01-02T03:04:05.002Z")),
         totals: Totals { blank: 61, bytes: 62, lines: 63, parsed: 64, unparsed: 65 },
-        unparsed_samples: vec![
-            Sample { line: 71, text: b"one".to_vec() },
-            Sample { line: 72, text: b"two".to_vec() },
-        ],
+        unparsed_samples: vec![Sample { line: 71, text: b"one".to_vec() }],
     };
     let want = concat!(
         r#"{"format_version":1,"#,
         r#""levels":{"DEBUG":11,"ERROR":12,"FATAL":13,"INFO":14,"TRACE":15,"WARN":16},"#,
-        r#""new":[21,22],"rare":[31,32,33],"templates":["#,
+        r#""new":[21,22,23],"rare":[31,32,33,34],"templates":["#,
         r#"{"count":41,"first_line":42,"first_ts":"2026-01-02T03:04:05.006Z","last_line":43,"#,
         r#""last_ts":"2026-01-02T03:04:05.007Z","levels":{"ERROR":44,"WARN":45},"template":"a <NUM>"},"#,
         r#"{"count":51,"first_line":52,"first_ts":"2026-01-02T03:04:05.008Z","last_line":18446744073709551615,"#,
@@ -88,7 +86,7 @@ fn every_field_in_its_place() {
         r#""templates_total":2,"#,
         r#""time":{"first":"2026-01-02T03:04:05.001Z","last":"2026-01-02T03:04:05.002Z"},"#,
         r#""totals":{"blank":61,"bytes":62,"lines":63,"parsed":64,"unparsed":65},"#,
-        r#""unparsed_samples":[{"line":71,"text":"one"},{"line":72,"text":"two"}]}"#,
+        r#""unparsed_samples":[{"line":71,"text":"one"}]}"#,
         "\n"
     );
     assert_eq!(written(&report), want);
@@ -124,6 +122,9 @@ fn the_escape_table() {
         (b"\xc0\xaf", r"\udcc0\udcaf"),
         (b"\xed\xa0\x80", r"\udced\udca0\udc80"),
         (b"\xf4\x90\x80\x80", r"\udcf4\udc90\udc80\udc80"),
+        // Lead bytes that no code point up to U+10FFFF needs.
+        (b"\xf5\x80\x80\x80", r"\udcf5\udc80\udc80\udc80"),
+        (b"\xff\xbf\xbf\xbf", r"\udcff\udcbf\udcbf\udcbf"),
         // A sequence cut short, at the end and before other text.
         (b"\xe2\x82", r"\udce2\udc82"),
         (b"\xf0\x9f\x98", r"\udcf0\udc9f\udc98"),
@@ -163,6 +164,11 @@ fn golden_inputs() -> Vec<Vec<u8>> {
             }
         }
     }
+    for a in 0x80..=0xff {
+        for fill in [0x80, 0x90, 0xbf] {
+            all.push(vec![a, fill, fill, fill]);
+        }
+    }
     all
 }
 
@@ -170,8 +176,8 @@ fn golden_inputs() -> Vec<Vec<u8>> {
 fn the_decoder_agrees_with_python() {
     let golden = include_str!("golden/decoder.txt");
     let inputs = golden_inputs();
-    // 256 + 256 * 256 + 16 * 8 * 8 + 5 * 8 * 8 * 8
-    assert_eq!(inputs.len(), 69376);
+    // 256 + 256 * 256 + 16 * 8 * 8 + 5 * 8 * 8 * 8 + 128 * 3
+    assert_eq!(inputs.len(), 69760);
     assert_eq!(golden.lines().count(), inputs.len());
     for (raw, want) in inputs.iter().zip(golden.lines()) {
         assert_eq!(encoded(raw), want, "for {raw:02x?}");

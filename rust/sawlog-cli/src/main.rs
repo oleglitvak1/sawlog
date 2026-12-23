@@ -63,6 +63,8 @@ fn parse_words(mut args: impl Iterator<Item = OsString>) -> Result<Command, Stri
             out = Some(args.next().ok_or("--out needs a FILE")?);
         } else if let Some(file) = arg.to_str().and_then(|a| a.strip_prefix("--out=")) {
             out = Some(file.into());
+        } else if arg.as_encoded_bytes().starts_with(b"--out=") {
+            return Err("--out=FILE takes only UTF-8 paths, use --out FILE".into());
         } else {
             return Err(format!("unknown option {arg:?}"));
         }
