@@ -2,6 +2,18 @@
  "version": 1,
  "equivalents": [
   {
+   "id": "gen/bool-flip/python/tests/mutation_check.py:53/e128a5b3da",
+   "reason": "The two tuples' lengths are compared just above and a difference raises, so strict never changes the result.",
+   "file": "python/tests/mutation_check.py",
+   "line": 53,
+   "operator": "bool-flip",
+   "replacement": "False",
+   "replacement_hash": "97cdbdc7feff",
+   "line_text": "return list(zip(old, new, strict=True))",
+   "column": 41,
+   "scope": "Mutant.edits"
+  },
+  {
    "id": "gen/cmp-flip/python/tests/mutation_check.py:120/0f5a7eebd1",
    "reason": "os.name is 'posix' wherever these tests run; the limit is skipped only on Windows, which has no resource module",
    "file": "python/tests/mutation_check.py",

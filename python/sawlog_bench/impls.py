@@ -121,6 +121,6 @@ def execute(impl, input_path, out_path, timeout):
         return Execution(res, None, "killed by signal %d" % -res.returncode)
     if res.returncode not in impl.ok_codes:
         return Execution(res, None, "exit code %d" % res.returncode)
-    if not impl.empty_ok and (not os.path.exists(out_path) or os.path.getsize(out_path) == 0):
+    if not os.path.exists(out_path) or (not impl.empty_ok and os.path.getsize(out_path) == 0):
         return Execution(res, None, "empty output")
     return Execution(res, runner.hash_file(out_path), None)
