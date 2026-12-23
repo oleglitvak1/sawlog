@@ -627,7 +627,7 @@
   },
   {
    "id": "gen/bool-flip/python/sawlog_bench/runner.py:80/03b2718105",
-   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, so only a kill already under way could see the flag, and it hits a process group whose leader has been reaped (ProcessLookupError, caught). The exit status is also combined with SIGKILL in `killed`.",
+   "reason": "Equivalent up to the same timer race window as the original: the timer is cancelled right after this point, so only a kill already under way can see the flag, and it hits a process group whose leader has already been reaped (ProcessLookupError, caught), or a group kept alive by a backgrounded grandchild, in the same way as a kill landing just before 'done' is set in the original. The exit status is also combined with SIGKILL in `killed`.",
    "file": "python/sawlog_bench/runner.py",
    "line": 80,
    "operator": "bool-flip",

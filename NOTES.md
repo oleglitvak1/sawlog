@@ -51,7 +51,7 @@ To settle in the step 3 design document, then add to `scripts/check_all.sh` and 
 - PyPI: `sawlog` 0.0.1 published (placeholder).
 - Domain: sawlog.org, registered at Cloudflare.
 - `placeholder/` holds the two name-reservation packages. They have done their job and can be deleted once real code replaces them.
-- Step 1a (the Python analyzer, both normalizers, CLI and tests) is merged, together with the mutation tooling (the catalogue, the generated-mutant check with its ledgers, `--rekey`, `--shard`) and `scripts/check_all.sh` (PRs 1 to 12). Step 1b, the log generator (`python/sawlog_ref/loggen.py`), is merged. Step 2 (design `docs/step2-design.md`, approved) is complete: the answer comparison and the benchmark harness are in `python/sawlog_bench/`, and their generated mutants are triaged (`--target bench`, 53 equivalents, weekly in CI). Next: step 3, the Rust engine, single core, which needs its own design document first. Process rules for every session are in `CLAUDE.md`.
+- Step 1a (the Python analyzer, both normalizers, CLI and tests) is merged, together with the mutation tooling (the catalogue, the generated-mutant check with its ledgers, `--rekey`, `--shard`) and `scripts/check_all.sh` (PRs 1 to 12). Step 1b, the log generator (`python/sawlog_ref/loggen.py`), is merged. Step 2 (design `docs/step2-design.md`, approved) is complete: the answer comparison and the benchmark harness are in `python/sawlog_bench/`, and their generated mutants are triaged (`--target bench`, 62 equivalents, weekly in CI). Next: step 3, the Rust engine, single core, which needs its own design document first. Process rules for every session are in `CLAUDE.md`.
 
 ## Working agreements
 

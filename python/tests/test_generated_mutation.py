@@ -233,10 +233,21 @@ class GeneratorTests(unittest.TestCase):
                      for m in mg.generate_source(F, src) if m.operator == "bool-flip")
         self.assertEqual(got, [(1, "a = False"), (2, "b = f(x, keep=True)")])
 
-    def test_a_loop_test_and_a_guard_test_are_not_flipped(self):
-        # `while False:` to `while True:` hangs; an `if` test is already forced by guard-true and guard-false
-        src = "while False:\n    pass\nif True:\n    pass\n"
-        self.assertEqual([m for m in mg.generate_source(F, src) if m.operator == "bool-flip"], [])
+    def flips(self, src):
+        return [mc.apply_edits(src, m) for m in mg.generate_source(F, src) if m.operator == "bool-flip"]
+
+    def test_a_loop_test_is_not_flipped(self):
+        # `while False:` to `while True:` hangs
+        self.assertEqual(self.flips("while False:\n    pass\n"), [])
+
+    def test_a_literal_if_or_ternary_test_is_flipped(self):
+        # guard-true and guard-false skip a literal test, so nothing else covers it
+        self.assertEqual(self.flips("if True:\n    pass\n"), ["if False:\n    pass\n"])
+        self.assertEqual(self.flips("x = 1 if True else 2\n"), ["x = 1 if False else 2\n"])
+
+    def test_both_branches_of_a_ternary_are_flipped(self):
+        self.assertEqual(sorted(self.flips("y = True if c else False\n")),
+                         ["y = False if c else False\n", "y = True if c else True\n"])
 
     def test_a_helper_return_is_not_flipped_twice(self):
         src = "def _end_ok():\n    return True\n"
