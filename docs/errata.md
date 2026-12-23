@@ -188,3 +188,11 @@ Lesson: a reason that says "another operator covers this" or "nothing is left to
 | The next waiting loop, on the checks of a pull request, had a `jq` filter that failed on every turn, so it could never have seen them finish | Reading its output while it ran | The filter was run once by itself before the loop used it |
 
 Lesson: run the condition of a wait loop once, by itself, before looping on it. A loop whose condition is wrong looks the same as slow work.
+
+## 13. A model-name list that left out a family (proposed)
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The repo rules check listed four model family names and left out a fifth, so a name or id from that family could have been committed | A review of the rule files after a model release, then a few calls of `model_token` | The family is in all three patterns of `check_rules.py`, with a test that failed first |
+
+Lesson: a list of names goes out of date at a release. Check it against the current list of models then.

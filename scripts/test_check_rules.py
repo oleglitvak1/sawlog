@@ -117,6 +117,17 @@ class ModelNames(Repo):
             with self.subTest(line=text):
                 self.assertIsNone(check_rules.model_token(text))
 
+    def test_the_mythos_family_is_flagged_in_every_form(self):
+        # CLAUDE.md: no model names or model ids.  Spelled in pieces like the constants above.
+        name = "My" + "thos"
+        low = name.lower()
+        for text in [name + " 5.2 wrote it", name.upper(), "claude-" + low + "-5-2",
+                     'model: "%s"' % low]:
+            with self.subTest(text=text):
+                self.assertIsNotNone(check_rules.model_token(text))
+        with self.subTest(text="lowercase word"):
+            self.assertIsNone(check_rules.model_token("the %s of the lone debugger" % low))
+
     def test_ordinary_lowercase_words_are_not_model_names(self):
         self.write("a.md", "a magnum opus, a haiku, a sonnet and a fable\n")
         self.commit()
