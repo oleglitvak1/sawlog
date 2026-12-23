@@ -160,7 +160,7 @@ The ledger reasons were checked with a probe: one battery of compare, bench and 
 
 Lesson: when a tool is mutated by machine, the survivors that look boring (messages, defaults, option text) are where a gap in the tests hides most often, and a survivor on a branch no test reaches is sometimes a branch that should not exist.
 
-## 10. The weekly run failed on a test that needs ripgrep (proposed)
+## 10. The weekly run failed on a test that needs ripgrep (approved by the owner)
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
@@ -168,7 +168,7 @@ Lesson: when a tool is mutated by machine, the survivors that look boring (messa
 
 Lesson: a test that skips on a missing tool leaves its rule untested wherever the tool is missing. Pin each rule with a stub as well, and read the skip count in the CI log.
 
-## 11. A wrong ledger reason, a crash and a missing operator (proposed)
+## 11. A wrong ledger reason, a crash and a missing operator (approved by the owner)
 
 | Mistake | How it was caught | Fix |
 |---|---|---|
