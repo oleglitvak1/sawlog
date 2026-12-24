@@ -35,8 +35,8 @@ FIXTURES = {
     "plain-no-final-newline": b"abc",
     "plain-bom": b"\xef\xbb\xbf" + TS + b" INFO x\n",
     "plain-lone-cr": b"a\rb\n",
-    # Six unparsed lines among blank ones, so only five are sampled; a tab and a line of spaces.
-    "plain-six-unparsed": b"one\n\n  \n\ttwo\r\nthree\r\r\n\r\nfour\nfive\nsix\n",
+    # Seven unparsed lines among blank ones, so only five are sampled; a tab and a line of spaces.
+    "plain-seven-unparsed": b"one\n\n  \n\ttwo\r\nthree\r\r\n\r\nfour\nfive\nsix\n",
     # The 120-byte cut falls inside a four-byte character.
     "plain-cut-in-utf8": b"x" * 118 + "\U0001f600".encode("utf-8") + b"\r\n",
     "parsed-message-with-spaces": TS + b" INFO  x\n",

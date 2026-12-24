@@ -37,6 +37,11 @@ class Goldens(unittest.TestCase):
             "plain-no-final-newline": (3, 1, 0, 1, 0),
             "plain-bom": (35, 1, 0, 1, 0),
             "plain-lone-cr": (4, 1, 0, 1, 0),
+            "plain-seven-unparsed": (38, 9, 0, 7, 2),  # 4+1+3+6+8+2+5+5+4 bytes
+            "plain-cut-in-utf8": (124, 1, 0, 1, 0),  # 118 + 4 + 2
+            "parsed-message-with-spaces": (33, 1, 1, 0, 0),  # 24 + 9
+            "parsed-level-without-space": (62, 2, 1, 1, 0),  # 30 + 32
+            "parsed-mixed": (171, 7, 3, 3, 1),  # 7+33+2+31+33+34+31
         }
         for name, (size, lines, parsed, unparsed, blank) in want.items():
             report = json.loads(built[name + ".json"])

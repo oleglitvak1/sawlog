@@ -70,7 +70,7 @@ fn files_with_no_parsed_line_give_the_report_of_the_oracle() {
         "plain-no-final-newline",
         "plain-bom",
         "plain-lone-cr",
-        "plain-six-unparsed",
+        "plain-seven-unparsed",
         "plain-cut-in-utf8"
     ) {
         assert_eq!(written(&analyze(input).unwrap()), want, "{name}");

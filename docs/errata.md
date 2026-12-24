@@ -218,4 +218,3 @@ Gaps in the tests the AI drafting model wrote for the functions the owner then i
 | The first test of the CR strip had no line that is only `\r`, which the spec names. A version that cuts two bytes would crash on it | Reading the owner's second attempt, which cut two bytes | The case was added |
 
 Lesson: this is entry 3 again. One wrong value per position shows that the position is looked at, not what it accepts.
-
