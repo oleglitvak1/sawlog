@@ -81,7 +81,12 @@ fn stdin_is_read() {
         .unwrap();
     child.stdin.take().unwrap().write_all(b"x\n").unwrap();
     let got = child.wait_with_output().unwrap();
-    assert_output(&got, 2, "", "sawlog: only an empty input is supported so far\n");
+    // Written by hand: one unparsed line of two bytes.
+    let want = EMPTY
+        .replace(r#""bytes":0,"lines":0"#, r#""bytes":2,"lines":1"#)
+        .replace(r#""unparsed":0}"#, r#""unparsed":1}"#)
+        .replace(r#""unparsed_samples":[]"#, r#""unparsed_samples":[{"line":1,"text":"x"}]"#);
+    assert_output(&got, 0, &want, "");
 }
 
 #[test]
@@ -108,7 +113,7 @@ fn an_input_that_needs_the_missing_engine_is_refused_and_writes_nothing() {
     let input = file(&d, "one.log", b"2026-01-01T00:00:00.000Z INFO x\n");
     let out = d.join("report.json");
     let got = run(&["report", "--out", out.to_str().unwrap(), &input]);
-    assert_output(&got, 2, "", "sawlog: only an empty input is supported so far\n");
+    assert_output(&got, 2, "", "sawlog: files with parsed lines are not supported yet\n");
     assert!(!out.exists());
 }
 

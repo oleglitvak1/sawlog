@@ -37,9 +37,43 @@ fn the_report_of_an_empty_file() {
 }
 
 #[test]
-fn input_that_needs_the_missing_engine_is_refused() {
-    for input in [&b"\n"[..], b"x", b"2026-01-01T00:00:00.000Z INFO x\n"] {
+fn input_with_a_parsed_line_is_refused() {
+    let inputs: [&[u8]; 3] = [
+        b"2026-01-01T00:00:00.000Z INFO x\n",
+        b"noise\n2026-01-01T00:00:00.000Z INFO x",
+        include_bytes!("golden/parsed-mixed.log"),
+    ];
+    for input in inputs {
         assert_eq!(analyze(input).unwrap_err(), NotImplemented);
+    }
+}
+
+/// A file with no parsed line has no templates, so its whole report is already right.
+#[test]
+fn files_with_no_parsed_line_give_the_report_of_the_oracle() {
+    macro_rules! fixtures {
+        ($($name:literal),*) => {
+            [$((
+                $name,
+                &include_bytes!(concat!("golden/", $name, ".log"))[..],
+                include_str!(concat!("golden/", $name, ".json")),
+            )),*]
+        };
+    }
+    for (name, input, want) in fixtures!(
+        "plain-empty",
+        "plain-lf",
+        "plain-cr",
+        "plain-crlf",
+        "plain-lf-lf",
+        "plain-a-lf-cr",
+        "plain-no-final-newline",
+        "plain-bom",
+        "plain-lone-cr",
+        "plain-six-unparsed",
+        "plain-cut-in-utf8"
+    ) {
+        assert_eq!(written(&analyze(input).unwrap()), want, "{name}");
     }
 }
 

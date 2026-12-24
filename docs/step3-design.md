@@ -1,6 +1,6 @@
 # Step 3 design: the Rust engine, single core
 
-Status: the owner accepted all the recommendations and the lint choices on 2026-12-23. Section 12 records them as decisions. Nothing here is implemented yet.
+Status: the owner accepted all the recommendations and the lint choices on 2026-12-23. Section 12 records them as decisions. Implementation is under way, in the order of section 10; `NOTES.md` says how far it has got.
 
 This covers plan item 3 in `NOTES.md`. It rests on `docs/step1-oracle-design.md` (the spec: sections 2 to 5 for behaviour, section 10 for notes on the port) and on `docs/step2-design.md` (the tools that decide whether the engine is right and how fast it is). It adds no behaviour. The Rust engine must give the same bytes as the Python oracle on every input, and where this document and step 1 disagree, step 1 wins and this document is wrong.
 
@@ -66,7 +66,7 @@ rust/
 docs/step3-design.md             this document
 ```
 
-- The root `Cargo.toml` lists the two members and `exclude = ["placeholder/crate"]`. `placeholder/` is not touched (CLAUDE.md), and Cargo refuses to build a package that sits under a workspace root without being a member or excluded, so the exclusion is required, not optional. A test in the CI job builds both to prove it.
+- The root `Cargo.toml` lists the two members and `exclude = ["placeholder/crate"]`. `placeholder/` is not touched (CLAUDE.md), and Cargo refuses to build a package that sits under a workspace root without being a member or excluded, so the exclusion is required, not optional. The CI job checks it with `cargo metadata` on the placeholder crate, without building it, because a build would write a `Cargo.lock` into `placeholder/`.
 - The library is separate from the binary because the three front ends of NOTES (CLI, Python package, agent mode) share one core, and because the core then has no `std::fs` in it, which keeps it easy to test with byte strings.
 - Package names: the binary package is `sawlog-cli` with `[[bin]] name = "sawlog"`. The crates.io name `sawlog` is owned by the placeholder (0.0.1). Which crate publishes under that name, and when, is a step 6 decision. Nothing in step 3 publishes.
 - `rust-toolchain.toml` pins an exact stable release (the sandbox has 1.97.0), so CI and the owner's Mac build with the same compiler (decision 3).
