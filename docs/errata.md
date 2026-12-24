@@ -189,7 +189,7 @@ Lesson: a reason that says "another operator covers this" or "nothing is left to
 
 Lesson: run the condition of a wait loop once, by itself, before looping on it. A loop whose condition is wrong looks the same as slow work.
 
-## 13. The Rust skeleton (step 3) (proposed)
+## 13. The Rust skeleton (step 3) (approved by the owner)
 
 Mistakes made by the AI drafting model while writing the Rust writer, the command line and `scripts/check_rust.sh`.
 
@@ -207,3 +207,14 @@ Lesson: a deliberate break counts only when the check it was written for is the 
 | The repo rules check listed four model family names and left out a fifth, so a name or id from that family could have been committed | A review of the rule files after a model release, then a few calls of `model_token` | The family is in all three patterns of `check_rules.py`, with a test that failed first |
 
 Lesson: a list of names goes out of date at a release. Check it against the current list of models then.
+
+## 15. Tests of the line grammar that used one kind of wrong byte (proposed)
+
+Gaps in the tests the AI drafting model wrote for the functions the owner then implemented in the chat. The functions passed them, and were right.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| The timestamp test spoiled each position with one byte, `x`, so a check that accepts hex digits in a digit position, or that only rejects `x` in a literal position, passed | Hand mutants before the pull request: 2 of 30 survived | A sweep of all 256 bytes at every position and at both required spaces |
+| The first test of the CR strip had no line that is only `\r`, which the spec names. A version that cuts two bytes would crash on it | Reading the owner's second attempt, which cut two bytes | The case was added |
+
+Lesson: this is entry 3 again. One wrong value per position shows that the position is looked at, not what it accepts.

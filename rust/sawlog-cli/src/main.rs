@@ -79,7 +79,7 @@ fn run(command: Command) -> Result<(), String> {
         Command::Report { input, out } => {
             let bytes = read(&input)?;
             let report = analyze(&bytes)
-                .map_err(|NotImplemented| "only an empty input is supported so far")?;
+                .map_err(|NotImplemented| "files with parsed lines are not supported yet")?;
             let mut json = Vec::new();
             write_report(&report, &mut json);
             match out {

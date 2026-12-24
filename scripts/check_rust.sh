@@ -36,9 +36,9 @@ step "tests"
 cargo test --workspace --locked
 
 step "compare with the oracle"
-# Only the empty file so far.  This becomes the whole smoke suite when the engine is complete.
+# The files with no parsed line, the only ones the engine can report on.  This becomes the whole
+# smoke suite when the engine is complete.
 cargo build --release --locked
 target=$(cargo metadata --no-deps --format-version 1 | python3 -c 'import json, sys; print(json.load(sys.stdin)["target_directory"])')
-empty=$(mktemp)
-trap 'rm -f "$empty"' EXIT
-(cd python && python3 -m sawlog_bench.compare --impl "rust='$target/release/sawlog' report {input}" "$empty")
+plain=("$PWD"/rust/sawlog-core/tests/golden/plain-*.log)
+(cd python && python3 -m sawlog_bench.compare --impl "rust='$target/release/sawlog' report {input}" "${plain[@]}")
