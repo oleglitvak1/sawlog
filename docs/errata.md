@@ -218,3 +218,14 @@ Gaps in the tests the AI drafting model wrote for the functions the owner then i
 | The first test of the CR strip had no line that is only `\r`, which the spec names. A version that cuts two bytes would crash on it | Reading the owner's second attempt, which cut two bytes | The case was added |
 
 Lesson: this is entry 3 again. One wrong value per position shows that the position is looked at, not what it accepts.
+
+## 16. Pairing tests with one number on each line (proposed)
+
+Gaps in the tests the AI drafting model wrote for pass 5, which the owner implemented in the chat.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| No input had two numbers, so a version that never reset its "inside a number" flag passed and dropped every number after the first | Tracing the owner's third attempt, which passed the tests | `worker-3 took 12ms` was added |
+| No input had two decimals, so a flag for "this number has its dot" that was never reset passed | Tracing the owner's two-flag attempt | `from 1.5s to 2.5s` was added |
+
+Lesson: state that lives across a loop needs an input that reaches it twice.
