@@ -1,5 +1,5 @@
 //! Template normalization (step 1 design, section 4): five passes, applied in order.
-//! So far: pass 5, and the word test of pass 4.
+//! So far: pass 5, and the word test of pass 4. Pass 4 itself is not written yet.
 
 /// Pass 5: replace every number with <NUM>. `out` arrives empty.
 fn pass_5(input: &[u8], out: &mut Vec<u8>) {
@@ -62,13 +62,27 @@ fn is_hex_word(word: &[u8]) -> bool {
     has_letter && has_digit
 }
 
+/// Pass 4: replace each word that `is_hex_word` accepts with <HEX>. A word is a run of
+/// word bytes (`A-Z a-z 0-9 _`) with a boundary on both sides. `out` arrives empty.
+fn pass_4(input: &[u8], out: &mut Vec<u8>) {
+    todo!()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     fn check(input: &[u8], want: &[u8]) {
+        check_pass(pass_5, input, want);
+    }
+
+    fn check_4(input: &[u8], want: &[u8]) {
+        check_pass(pass_4, input, want);
+    }
+
+    fn check_pass(pass: fn(&[u8], &mut Vec<u8>), input: &[u8], want: &[u8]) {
         let mut out = Vec::new();
-        pass_5(input, &mut out);
+        pass(input, &mut out);
         assert_eq!(
             out.escape_ascii().to_string(),
             want.escape_ascii().to_string(),
@@ -125,5 +139,43 @@ mod tests {
         hex_word(&format!("{}1", "a".repeat(63)), true); // 64 long
         hex_word(&format!("{}1", "a".repeat(64)), false); // 65 long
         hex_word("", false);
+    }
+
+    #[test]
+    fn pass_4_examples_from_the_spec() {
+        check_4(b"commit a1b2c3d4e5 ok", b"commit <HEX> ok");
+        check_4(b"commit A1B2C3D4E5 ok", b"commit <HEX> ok");
+        check_4(b"addr 0X1F", b"addr <HEX>");
+        // The spec gives `x <NUM>.<HEX>` after all passes. Pass 4 leaves the 5 alone.
+        check_4(b"x 5.074204a", b"x 5.<HEX>");
+    }
+
+    #[test]
+    fn pass_4_leaves_other_text_alone() {
+        check_4(b"", b"");
+        check_4(b" ", b" ");
+        check_4(b"no hex here.", b"no hex here.");
+        check_4(b"deadbeef 1234567 abcde1", b"deadbeef 1234567 abcde1");
+    }
+
+    #[test]
+    fn pass_4_needs_a_boundary_on_both_sides() {
+        check_4(b"_a1b2c3d4e5", b"_a1b2c3d4e5");
+        check_4(b"a1b2c3d4e5_", b"a1b2c3d4e5_");
+        check_4(b"a1b2c3d4e5g", b"a1b2c3d4e5g");
+        check_4(b"g0x1f", b"g0x1f");
+        check_4(b"0x1fg", b"0x1fg");
+        check_4(b"-a1b2c3d4e5-", b"-<HEX>-");
+        // Bytes 0x80 and above are never word bytes.
+        check_4(b"\xffa1b2c3d4e5\x80", b"\xff<HEX>\x80");
+    }
+
+    #[test]
+    fn pass_4_several_matches() {
+        check_4(b"a1b2c3d4e5 0x1f", b"<HEX> <HEX>");
+        check_4(b"from 0x1f to 0xff end", b"from <HEX> to <HEX> end");
+        check_4(b"0x1,0x2,0x3", b"<HEX>,<HEX>,<HEX>");
+        check_4(b"id=074204a;ref=deadbee1.", b"id=<HEX>;ref=<HEX>.");
+        check_4(b"abcdefg1 a1b2c3d4e5 ok 0x0", b"abcdefg1 <HEX> ok <HEX>");
     }
 }
