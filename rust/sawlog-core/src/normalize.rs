@@ -1,5 +1,5 @@
 //! Template normalization (step 1 design, section 4): five passes, applied in order.
-//! So far: pass 5, and the word test of pass 4. Pass 4 itself is not written yet.
+//! So far: pass 5, and the word test of pass 4.
 
 /// Pass 5: replace every number with <NUM>. `out` arrives empty.
 fn pass_5(input: &[u8], out: &mut Vec<u8>) {
@@ -26,7 +26,7 @@ fn pass_5(input: &[u8], out: &mut Vec<u8>) {
     }
 }
 
-/// Pass 4, first half: should this whole word become <HEX>?
+/// Pass 4: should this whole word become <HEX>?
 fn is_hex_word(word: &[u8]) -> bool {
     if word.starts_with(b"0x") | word.starts_with(b"0X") {
         let rest = &word[2..];
@@ -62,10 +62,38 @@ fn is_hex_word(word: &[u8]) -> bool {
     has_letter && has_digit
 }
 
+fn trim_delimiter(word: &[u8]) -> (&[u8], &[u8]) {
+    if let Some((&last, rest)) = word.split_last()
+        && !is_word_byte(last)
+    {
+        /*
+        rest = everything except last
+        &[last] = the delimiter as a slice
+        */
+        return (rest, &word[word.len() - 1..]);
+    }
+
+    // No delimiter — return the whole word and an empty slice
+    (word, &word[0..0])
+}
+
+fn is_word_byte(b: u8) -> bool {
+    b.is_ascii_alphanumeric() || b == b'_'
+}
+
 /// Pass 4: replace each word that `is_hex_word` accepts with <HEX>. A word is a run of
 /// word bytes (`A-Z a-z 0-9 _`) with a boundary on both sides. `out` arrives empty.
 fn pass_4(input: &[u8], out: &mut Vec<u8>) {
-    todo!()
+    let words = input.split_inclusive(|b| !is_word_byte(*b)); // Keep the delimiters so we can put them back in the output.
+    for word in words {
+        let (stripped_word, delimiter) = trim_delimiter(word); // Remove the trailing delimiter, if any, before checking for a hex word.
+        if is_hex_word(stripped_word) {
+            out.extend_from_slice(b"<HEX>"); // Add the hex placeholder.
+            out.extend_from_slice(delimiter); // Add the delimiter back after replacing the word.
+        } else {
+            out.extend_from_slice(word); // Keep the original word, including the delimiter.
+        }
+    }
 }
 
 #[cfg(test)]
@@ -156,6 +184,23 @@ mod tests {
         check_4(b" ", b" ");
         check_4(b"no hex here.", b"no hex here.");
         check_4(b"deadbeef 1234567 abcde1", b"deadbeef 1234567 abcde1");
+    }
+
+    #[test]
+    fn pass_4_short_inputs() {
+        check_4(b"a", b"a");
+        check_4(b"0", b"0");
+        check_4(b"0x", b"0x"); // no digit after the prefix
+        check_4(b"0x1", b"<HEX>"); // the shortest match
+    }
+
+    #[test]
+    fn pass_4_runs_of_separators() {
+        check_4(b"0x1, 0x2", b"<HEX>, <HEX>");
+        check_4(b"  0x1  ", b"  <HEX>  ");
+        check_4(b"[0x1]: ok", b"[<HEX>]: ok");
+        check_4("0x1★".as_bytes(), "<HEX>★".as_bytes());
+        check_4(b"!!!", b"!!!");
     }
 
     #[test]
