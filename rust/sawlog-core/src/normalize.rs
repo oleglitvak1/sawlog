@@ -1,5 +1,5 @@
 //! Template normalization (step 1 design, section 4): five passes, applied in order.
-//! So far: pass 5, and the word test of pass 4.
+//! So far: passes 4 and 5.
 
 /// Pass 5: replace every number with <NUM>. `out` arrives empty.
 fn pass_5(input: &[u8], out: &mut Vec<u8>) {
@@ -62,14 +62,12 @@ fn is_hex_word(word: &[u8]) -> bool {
     has_letter && has_digit
 }
 
+/// Split one piece into its word and its delimiter. The delimiter is the last byte if that
+/// is not a word byte, and is empty otherwise.
 fn trim_delimiter(word: &[u8]) -> (&[u8], &[u8]) {
     if let Some((&last, rest)) = word.split_last()
         && !is_word_byte(last)
     {
-        /*
-        rest = everything except last
-        &[last] = the delimiter as a slice
-        */
         return (rest, &word[word.len() - 1..]);
     }
 
