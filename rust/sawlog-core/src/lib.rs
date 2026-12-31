@@ -6,6 +6,9 @@
 mod grammar;
 mod json;
 mod lines;
+// Nothing outside its tests calls the normalizer until the template table exists.
+#[cfg_attr(not(test), expect(dead_code))]
+mod normalize;
 mod report;
 
 use grammar::parse_line;
