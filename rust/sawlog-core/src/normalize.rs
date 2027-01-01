@@ -1,5 +1,8 @@
 //! Template normalization (step 1 design, section 4): five passes, applied in order.
-//! So far: passes 4 and 5.
+//! So far: passes 2, 4 and 5.
+
+/// Length of a UUID: 32 hex digits and 4 hyphens.
+const UUID_LEN: usize = 36;
 
 /// Pass 5: replace every number with <NUM>. `out` arrives empty.
 fn pass_5(input: &[u8], out: &mut Vec<u8>) {
@@ -94,26 +97,27 @@ fn pass_4(input: &[u8], out: &mut Vec<u8>) {
     }
 }
 
-fn is_uuid(word: &[u8]) -> bool {
+/// Is `candidate` a UUID: hex digits in groups of 8-4-4-4-12 joined by `-`?
+fn is_uuid(candidate: &[u8]) -> bool {
     let shape = b"dddddddd-dddd-dddd-dddd-dddddddddddd"; // 8-4-4-4-12
-    if word.len() != shape.len() {
+    if candidate.len() != shape.len() {
         return false;
     }
 
     for i in 0..shape.len() {
         if shape[i] == b'd' {
-            if !word[i].is_ascii_hexdigit() {
+            if !candidate[i].is_ascii_hexdigit() {
                 return false;
             }
-        } else if word[i] != shape[i] {
+        } else if candidate[i] != shape[i] {
             return false;
         }
     }
     true
 }
 
+/// Does a UUID start at `input[i]`, with a boundary on both sides?
 fn uuid_at(input: &[u8], i: usize) -> bool {
-    const UUID_LEN: usize = 36; // 8 + 4 + 4 + 4 + 12 + 4 separators
     if i + UUID_LEN > input.len() {
         return false;
     }
@@ -132,7 +136,6 @@ fn uuid_at(input: &[u8], i: usize) -> bool {
 /// Pass 2: replace each UUID with <UUID>. A UUID is hex digits in groups of 8-4-4-4-12
 /// joined by `-`, with a boundary on both sides. `out` arrives empty.
 fn pass_2(input: &[u8], out: &mut Vec<u8>) {
-    const UUID_LEN: usize = 36; // 8 + 4 + 4 + 4 + 12 + 4 separators
     let mut i = 0;
     while i < input.len() {
         if uuid_at(input, i) {
@@ -275,6 +278,15 @@ mod tests {
         check_4(b"0x1,0x2,0x3", b"<HEX>,<HEX>,<HEX>");
         check_4(b"id=074204a;ref=deadbee1.", b"id=<HEX>;ref=<HEX>.");
         check_4(b"abcdefg1 a1b2c3d4e5 ok 0x0", b"abcdefg1 <HEX> ok <HEX>");
+    }
+
+    #[test]
+    fn uuid_has_exactly_36_bytes() {
+        let uuid = b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b";
+        assert!(is_uuid(uuid));
+        assert!(!is_uuid(&uuid[..35]));
+        assert!(!is_uuid(b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b7"));
+        assert!(!is_uuid(b""));
     }
 
     #[test]
