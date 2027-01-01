@@ -152,26 +152,31 @@ fn pass_2(input: &[u8], out: &mut Vec<u8>) {
 mod tests {
     use super::*;
 
+    #[track_caller]
     fn check(input: &[u8], want: &[u8]) {
         check_pass(pass_5, input, want);
     }
 
+    #[track_caller]
     fn check_4(input: &[u8], want: &[u8]) {
         check_pass(pass_4, input, want);
     }
 
+    #[track_caller]
     fn check_2(input: &[u8], want: &[u8]) {
         check_pass(pass_2, input, want);
     }
 
+    #[track_caller]
     fn check_pass(pass: fn(&[u8], &mut Vec<u8>), input: &[u8], want: &[u8]) {
         let mut out = Vec::new();
         pass(input, &mut out);
-        assert_eq!(
-            out.escape_ascii().to_string(),
-            want.escape_ascii().to_string(),
-            "input: {}",
-            input.escape_ascii()
+        assert!(
+            out == want,
+            "\n   input: {}\nexpected: {}\n     got: {}\n",
+            input.escape_ascii(),
+            want.escape_ascii(),
+            out.escape_ascii()
         );
     }
 
