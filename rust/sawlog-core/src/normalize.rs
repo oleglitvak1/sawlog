@@ -94,10 +94,55 @@ fn pass_4(input: &[u8], out: &mut Vec<u8>) {
     }
 }
 
+fn is_uuid(word: &[u8]) -> bool {
+    let shape = b"dddddddd-dddd-dddd-dddd-dddddddddddd"; // 8-4-4-4-12
+    if word.len() != shape.len() {
+        return false;
+    }
+
+    for i in 0..shape.len() {
+        if shape[i] == b'd' {
+            if !word[i].is_ascii_hexdigit() {
+                return false;
+            }
+        } else if word[i] != shape[i] {
+            return false;
+        }
+    }
+    true
+}
+
+fn uuid_at(input: &[u8], i: usize) -> bool {
+    const UUID_LEN: usize = 36; // 8 + 4 + 4 + 4 + 12 + 4 separators
+    if i + UUID_LEN > input.len() {
+        return false;
+    }
+    if i > 0 && is_word_byte(input[i - 1]) {
+        // Check the boundary before the UUID if there is one
+        return false;
+    }
+    if i + UUID_LEN < input.len() && is_word_byte(input[i + UUID_LEN]) {
+        // Check the boundary after the UUID if there is one
+        return false;
+    }
+
+    is_uuid(&input[i..i + UUID_LEN])
+}
+
 /// Pass 2: replace each UUID with <UUID>. A UUID is hex digits in groups of 8-4-4-4-12
 /// joined by `-`, with a boundary on both sides. `out` arrives empty.
 fn pass_2(input: &[u8], out: &mut Vec<u8>) {
-    todo!()
+    const UUID_LEN: usize = 36; // 8 + 4 + 4 + 4 + 12 + 4 separators
+    let mut i = 0;
+    while i < input.len() {
+        if uuid_at(input, i) {
+            out.extend_from_slice(b"<UUID>");
+            i += UUID_LEN;
+        } else {
+            out.push(input[i]);
+            i += 1;
+        }
+    }
 }
 
 #[cfg(test)]
