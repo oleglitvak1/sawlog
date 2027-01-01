@@ -236,6 +236,7 @@ docs/
 ## 11. Known limitations
 
 - **Id shapes the rules do not collapse.** `span_3f2a9c10-...` keeps its letters because `_` is a word byte and UUIDs need a boundary. Hex runs longer than 64 digits and shorter than 7 are not replaced. Relative file names such as `src/main.rs:12:5` keep the file name and only the numbers collapse. URLs keep their scheme and their query string is not collapsed: `http://example.com/a/1?x=2` becomes `http:<PATH>?x=<NUM>`. Words that look like hex, such as `facade1`, become `<HEX>`. The generator avoids these shapes, and a later format version may cover them.
+- **IPv6 addresses have no rule.** `<IP>` is IPv4 only, so the other passes see an IPv6 address and letters can stay: `2001:db8::1` becomes `<NUM>:db<NUM>::<NUM>` and `fe80::abcd:beef` becomes `fe<NUM>::abcd:beef`. Different addresses can therefore give different templates. An IPv4 address inside one still collapses: `::ffff:10.0.0.1` becomes `::ffff:<IP>`.
 - **No cap on templates.** Un-normalized variable words can give about one template per line. On a large file that means millions of templates, a large memory footprint and a report as big as the input. The oracle accepts this. A cap belongs to the short report in plan item 5, and `templates_total` is already in the schema.
 - **Multi-line events** are not folded. A stack trace is a run of unparsed lines.
 - **One timestamp format.**
