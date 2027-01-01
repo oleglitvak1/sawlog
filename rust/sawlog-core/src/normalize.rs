@@ -94,6 +94,12 @@ fn pass_4(input: &[u8], out: &mut Vec<u8>) {
     }
 }
 
+/// Pass 2: replace each UUID with <UUID>. A UUID is hex digits in groups of 8-4-4-4-12
+/// joined by `-`, with a boundary on both sides. `out` arrives empty.
+fn pass_2(input: &[u8], out: &mut Vec<u8>) {
+    todo!()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -104,6 +110,10 @@ mod tests {
 
     fn check_4(input: &[u8], want: &[u8]) {
         check_pass(pass_4, input, want);
+    }
+
+    fn check_2(input: &[u8], want: &[u8]) {
+        check_pass(pass_2, input, want);
     }
 
     fn check_pass(pass: fn(&[u8], &mut Vec<u8>), input: &[u8], want: &[u8]) {
@@ -220,5 +230,71 @@ mod tests {
         check_4(b"0x1,0x2,0x3", b"<HEX>,<HEX>,<HEX>");
         check_4(b"id=074204a;ref=deadbee1.", b"id=<HEX>;ref=<HEX>.");
         check_4(b"abcdefg1 a1b2c3d4e5 ok 0x0", b"abcdefg1 <HEX> ok <HEX>");
+    }
+
+    #[test]
+    fn pass_2_examples() {
+        check_2(b"job 3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b", b"job <UUID>");
+        check_2(b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b", b"<UUID>");
+        check_2(b"3F2A9C10-0B1D-4E5F-8A77-1C2D3E4F5A6B.", b"<UUID>.");
+        // No letter or no digit is needed, unlike a bare hex word.
+        check_2(b"00000000-0000-0000-0000-000000000000", b"<UUID>");
+        check_2(b"deadbeef-dead-beef-dead-beefdeadbeef", b"<UUID>");
+    }
+
+    #[test]
+    fn pass_2_short_and_unfinished_inputs() {
+        check_2(b"", b"");
+        check_2(b"a", b"a");
+        check_2(b"3f2a9c10-", b"3f2a9c10-");
+        // The last group is one short.
+        check_2(b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6", b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6");
+    }
+
+    #[test]
+    fn pass_2_wrong_shape() {
+        for text in [
+            &b"3f2a9c1-00b1d-4e5f-8a77-1c2d3e4f5a6b"[..], // groups of 7 and 5
+            b"3f2a9c10_0b1d_4e5f_8a77_1c2d3e4f5a6b",      // wrong separator
+            b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6g",      // g is not a hex digit
+            b"3f2a9c100b1d4e5f8a771c2d3e4f5a6b",          // no separators
+        ] {
+            check_2(text, text);
+        }
+    }
+
+    #[test]
+    fn pass_2_needs_a_boundary_on_both_sides() {
+        for text in [
+            &b"span_3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b"[..],
+            b"x3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b",
+            b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b_",
+            b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b7", // the last group is one long
+        ] {
+            check_2(text, text);
+        }
+        // `-` and bytes 0x80 and above are not word bytes.
+        check_2(b"id-3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b-x", b"id-<UUID>-x");
+        check_2(b"\xff3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b\x80", b"\xff<UUID>\x80");
+    }
+
+    #[test]
+    fn pass_2_several_matches() {
+        check_2(
+            b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b 00000000-0000-0000-0000-000000000000",
+            b"<UUID> <UUID>",
+        );
+        check_2(
+            b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b-00000000-0000-0000-0000-000000000000",
+            b"<UUID>-<UUID>",
+        );
+        // With no boundary between them, neither one matches.
+        let joined = b"3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b00000000-0000-0000-0000-000000000000";
+        check_2(joined, joined);
+    }
+
+    #[test]
+    fn pass_2_match_that_starts_inside_a_failed_one() {
+        check_2(b"12345678-3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b", b"12345678-<UUID>");
     }
 }

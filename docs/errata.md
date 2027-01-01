@@ -229,3 +229,14 @@ Gaps in the tests the AI drafting model wrote for pass 5, which the owner implem
 | No input had two decimals, so a flag for "this number has its dot" that was never reset passed | Tracing the owner's two-flag attempt | `from 1.5s to 2.5s` was added |
 
 Lesson: state that lives across a loop needs an input that reaches it twice.
+
+## 17. Pass 4 tests without short inputs or runs of separators (proposed)
+
+Gaps in the tests the AI drafting model wrote for pass 4, which the owner then implemented. The finished function handled both.
+
+| Mistake | How it was caught | Fix |
+|---|---|---|
+| No test had the shortest match, `0x1`, as a whole input, so a length shortcut that copies it unchanged passed the tests for short text | The owner asked about lines shorter than the shortest match, and the added test failed on the owner's draft | `pass_4_short_inputs` |
+| No match had two boundary bytes in a row next to it | The owner asked whether a delimiter can be several characters | `pass_4_runs_of_separators` |
+
+Lesson: list the shortest input, the shortest match and repeated separators before writing a scanner's tests.
