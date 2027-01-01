@@ -148,6 +148,12 @@ fn pass_2(input: &[u8], out: &mut Vec<u8>) {
     }
 }
 
+/// Pass 3: replace each IPv4 address, with its port if it has one, with <IP>. The match
+/// needs a boundary on both sides (step 1 design, section 4). `out` arrives empty.
+fn pass_3(input: &[u8], out: &mut Vec<u8>) {
+    todo!()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -165,6 +171,11 @@ mod tests {
     #[track_caller]
     fn check_2(input: &[u8], want: &[u8]) {
         check_pass(pass_2, input, want);
+    }
+
+    #[track_caller]
+    fn check_3(input: &[u8], want: &[u8]) {
+        check_pass(pass_3, input, want);
     }
 
     #[track_caller]
@@ -358,5 +369,104 @@ mod tests {
     #[test]
     fn pass_2_match_that_starts_inside_a_failed_one() {
         check_2(b"12345678-3f2a9c10-0b1d-4e5f-8a77-1c2d3e4f5a6b", b"12345678-<UUID>");
+    }
+
+    #[test]
+    fn pass_3_examples() {
+        // The spec gives these after all passes. Pass 3 leaves the digits of a
+        // refused port for pass 5.
+        check_3(b"connect 10.0.3.17:5432", b"connect <IP>");
+        check_3(b"peer 10.0.3.17:123456", b"peer <IP>:123456");
+        check_3(b"1.2.3.4:80abc", b"<IP>:80abc");
+        check_3(b"10.0.3.17", b"<IP>");
+        // Octets are not range-checked.
+        check_3(b"999.999.999.999", b"<IP>");
+    }
+
+    #[test]
+    fn pass_3_lengths_of_groups_and_port() {
+        check_3(b"1.2.3.4", b"<IP>"); // the shortest match
+        check_3(b"123.123.123.123:12345", b"<IP>"); // the longest match
+        check_3(b"1.2.3.4:1", b"<IP>");
+        for text in [
+            &b"1234.2.3.4"[..], // four digits in each group in turn
+            b"1.2345.3.4",
+            b"1.2.3456.4",
+            b"1.2.3.4567",
+        ] {
+            check_3(text, text);
+        }
+    }
+
+    #[test]
+    fn pass_3_retries_without_the_port() {
+        check_3(b"1.2.3.4:123456", b"<IP>:123456"); // the port is too long
+        check_3(b"1.2.3.4:80_", b"<IP>:80_");
+        check_3(b"1.2.3.4:abc", b"<IP>:abc"); // no digit after the colon
+        check_3(b"1.2.3.4:", b"<IP>:");
+        check_3(b"1.2.3.4::80", b"<IP>::80");
+        check_3(b"1.2.3.4: ok", b"<IP>: ok");
+        // A port is taken once.
+        check_3(b"1.2.3.4:80:90", b"<IP>:90");
+        // `.` is a boundary, so the form with the port passes here.
+        check_3(b"1.2.3.4:80.5", b"<IP>.5");
+    }
+
+    #[test]
+    fn pass_3_short_and_unfinished_inputs() {
+        for text in [
+            &b""[..],
+            b"1",
+            b"1.",
+            b"1.2",
+            b"1.2.3",
+            b"1.2.3.",
+            b"1.2.3.:80",
+            b"1.2.3:80",
+            b".1.2.3",
+            b"1..2.3.4",
+            b"1,2,3,4",
+            b"no address here.",
+        ] {
+            check_3(text, text);
+        }
+    }
+
+    #[test]
+    fn pass_3_needs_a_boundary_on_both_sides() {
+        for text in [&b"v10.0.0.1"[..], b"_10.0.0.1", b"10.0.0.1ms", b"10.0.0.1_", b"v10.0.0.1:80"]
+        {
+            check_3(text, text);
+        }
+        check_3(b"ip=10.0.0.1;", b"ip=<IP>;");
+        check_3(b"-10.0.0.1-", b"-<IP>-");
+        check_3(b"/10.0.0.1:80/x", b"/<IP>/x");
+        // `.` is not a word byte.
+        check_3(b"10.0.0.1.", b"<IP>.");
+        check_3(b".10.0.0.1", b".<IP>");
+        // Bytes 0x80 and above are not word bytes.
+        check_3(b"\xff10.0.0.1\x80", b"\xff<IP>\x80");
+    }
+
+    #[test]
+    fn pass_3_several_matches() {
+        check_3(b"1.2.3.4 5.6.7.8", b"<IP> <IP>");
+        check_3(b"1.2.3.4,5.6.7.8,9.9.9.9", b"<IP>,<IP>,<IP>");
+        check_3(b"from 10.0.0.1:80 to 10.0.0.2:443 end", b"from <IP> to <IP> end");
+        check_3(b"1.2.3.4.5.6.7.8", b"<IP>.<IP>");
+        check_3(b"v1.2.3.4 then 5.6.7.8", b"v1.2.3.4 then <IP>");
+    }
+
+    #[test]
+    fn pass_3_matches_are_leftmost_and_do_not_overlap() {
+        check_3(b"1.2.3.4.5", b"<IP>.5");
+        // `1.2.3.4:5` ends at a boundary, so the next match cannot use the 5.
+        check_3(b"1.2.3.4:5.6.7.8", b"<IP>.6.7.8");
+    }
+
+    #[test]
+    fn pass_3_match_that_starts_inside_a_failed_one() {
+        check_3(b"1234.1.2.3.4", b"1234.<IP>");
+        check_3(b"a1.2.3.4.5", b"a1.<IP>");
     }
 }
